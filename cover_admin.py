@@ -886,9 +886,10 @@ const LK_NAMES={
   mode:{wave:'Vlna',lift:'Zdvih',repel:'Odpuzení'},
   style:{system:'Systémový',dot:'Tečka',ring:'Kruh',cross:'Mířidlo',finder:'Hledáček',blend:'Inverzní',label:'Popisek'},
   kind:{none:'Nic',marks:'℗ značky',crosses:'Křížky',gear:'Foťáky',frames:'AF rámečky',dust:'Prach',mix:'Mix'},
-  tone:{dark:'Tmavé',light:'Světlé'}
+  tone:{dark:'Tmavé',light:'Světlé',white:'Bílý',ice:'Ledový',ink:'Inkoust'},
+  season:{winter:'Jen v zimě',always:'Pořád'}
 };
-const LK_GLYPH={system:'↖',dot:'●',ring:'◯',cross:'┼',finder:'⌜⌟',blend:'◐',label:'Aa',none:'∅',marks:'℗',crosses:'+',gear:'📷',frames:'⌜⌟',dust:'∴',mix:'✦'};
+const LK_GLYPH={winter:'❄',always:'∞',system:'↖',dot:'●',ring:'◯',cross:'┼',finder:'⌜⌟',blend:'◐',label:'Aa',none:'∅',marks:'℗',crosses:'+',gear:'📷',frames:'⌜⌟',dust:'∴',mix:'✦'};
 const LK_UI=[
  {sec:'text',ico:'〰',title:'Vlna ve velkých textech',note:'Velké nadpisy se vlní kolem myši nebo prstu. Při scrollování se rozvlní samy.',master:'on',rows:[
    {k:'mode',t:'seg',label:'Styl pohybu'},
@@ -902,6 +903,12 @@ const LK_UI=[
    {k:'hud',t:'sw',label:'Horní lišta'},{k:'panels',t:'sw',label:'Výsuvný panel a lightbox'}]},
  {sec:'float',ico:'✦',title:'Co poletuje po webu',note:'Pomalu plují, scroll je rozfouká podle hloubky a před kurzorem couvají. Štítky foťáků berou text z pole Foťáky níž.',rows:[
    {k:'kind',t:'seg',big:1,label:''},{k:'amount',t:'range',label:'Kolik'},{k:'speed',t:'range',label:'Rychlost'},{k:'scroll',t:'range',label:'Reakce na scroll'},{k:'react',t:'sw',label:'Couvají před kurzorem'}]},
+ {sec:'snow',ico:'❄',title:'Sníh',note:'Padá po celém webu a usazuje se na dně obrazovky, na písmenech, horních hranách fotek a panelech. Myš nebo prst ho odfoukne, držení tlačítka hromádky shrabe, klik vyvolá závan.',master:'on',rows:[
+   {k:'season',t:'seg',label:'Kdy sněžit'},
+   {k:'amount',t:'range',label:'Množství'},{k:'size',t:'range',label:'Velikost vloček'},{k:'wind',t:'range',label:'Vítr (záporný = zprava)'},{k:'gust',t:'range',label:'Poryvy'},
+   {k:'pile',t:'range',label:'Kolik se ho usazuje'},{k:'react',t:'range',label:'Citlivost na myš / prst'},{k:'tone',t:'seg',label:'Barva'},
+   {k:'floor',t:'sw',label:'Usazuje se na spodu obrazovky'},{k:'text',t:'sw',label:'Na písmenech nadpisů'},{k:'photos',t:'sw',label:'Na horních hranách fotek'},{k:'ui',t:'sw',label:'Na panelech a kartách'},
+   {k:'play',t:'sw',label:'Klik = závan, držení = shrabování'},{t:'snowbtns'}]},
  {sec:'grain',ico:'▒',title:'Filmové zrno',note:'Jemný šum přes celou stránku.',rows:[{k:'amount',t:'range',label:'Množství'},{k:'move',t:'sw',label:'Zrno se hýbe'}]},
  {sec:'magnet',ico:'⊙',title:'Magnetická tlačítka',note:'Odkazy a tlačítka se přitáhnou ke kurzoru, když se přiblížíš.',master:'on',rows:[{k:'strength',t:'range',label:'Síla přitahování'}]}
 ];
@@ -914,6 +921,7 @@ function lkPush(){
     const d=lkDirty(); const p=$('#lkPill'); if(p){p.textContent=d?'Neuložené změny':'Uloženo';p.style.color=d?'var(--warn)':'var(--ok)';} const b=$('#lkSave'); if(b)b.disabled=!d;
   });
 }
+function lkCmd(c){try{$('#lkIf').contentWindow.postMessage({type:'javy-fx-cmd',cmd:c},location.origin);}catch(e){}}
 function lkRange(sec,k,label){
   const sp=LK.schema[sec][k], row=lkEl('div','lk-row'), id='lk_'+sec+'_'+k;
   const lb=lkEl('label',null,label); lb.htmlFor=id;
@@ -944,7 +952,7 @@ function renderLook(){
       sw.onclick=()=>{LK.fx[c.sec][c.master]=!LK.fx[c.sec][c.master]; sw.classList.toggle('on',LK.fx[c.sec][c.master]); card.classList.toggle('off',!LK.fx[c.sec][c.master]); lkPush();}; head.appendChild(sw);}
     card.append(head,lkEl('p','lk-note',esc(c.note)));
     const rows=lkEl('div','lk-rows');
-    c.rows.forEach(r=>{rows.appendChild(r.t==='range'?lkRange(c.sec,r.k,r.label):r.t==='sw'?lkSwitch(c.sec,r.k,r.label):lkSeg(c.sec,r.k,r.big));});
+    c.rows.forEach(r=>{if(r.t==='snowbtns'){const rw=lkEl('div','lk-row'); const bx=lkEl('div','lk-seg'); const b1=lkEl('button',null,'💨 Vichřice'), b2=lkEl('button',null,'🧹 Sfouknout sníh'); b1.type=b2.type='button'; b1.onclick=()=>lkCmd('storm'); b2.onclick=()=>lkCmd('clear'); bx.append(b1,b2); rw.appendChild(bx); rows.appendChild(rw); return;} rows.appendChild(r.t==='range'?lkRange(c.sec,r.k,r.label):r.t==='sw'?lkSwitch(c.sec,r.k,r.label):lkSeg(c.sec,r.k,r.big));});
     card.appendChild(rows); box.appendChild(card);
   });
   // foťáky

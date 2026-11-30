@@ -31,5 +31,46 @@
     }
   ],
   "gear": "SONY A7 IV · LEICA M3 · FUJIFILM X-T20",
-  "fx": {}
+  "fx": {
+    "text": {
+      "on": true,
+      "mode": "wave",
+      "strength": 14,
+      "radius": 11,
+      "tail": 100,
+      "scroll": 11,
+      "outline": false,
+      "titles": true,
+      "work": true
+    },
+    "cursor": {
+      "style": "dot",
+      "size": 32,
+      "lag": 28
+    },
+    "glass": {
+      "on": true,
+      "tone": "light",
+      "blur": 8,
+      "tint": 27,
+      "saturate": 152,
+      "hud": true,
+      "panels": true
+    },
+    "float": {
+      "kind": "dust",
+      "amount": 22,
+      "speed": 13,
+      "scroll": 60,
+      "react": true
+    },
+    "grain": {
+      "amount": 53,
+      "move": true
+    },
+    "magnet": {
+      "on": true,
+      "strength": 34
+    }
+  }
 }

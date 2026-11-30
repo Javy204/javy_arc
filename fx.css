@@ -5,6 +5,7 @@
 
 /* ---- písmena nadpisů: jen posun přes top/left, takže se kerning nemění ---- */
 .fxc { position: relative; }
+.fxb { display: inline-block; width: 0; height: 0; overflow: hidden; }
 .fxc.fxo { color: transparent; -webkit-text-stroke: .018em var(--fxi, currentColor); }
 html.fx-text .line { overflow: visible; }          /* vlna smí vyjet nad/pod řádek */
 
@@ -125,3 +126,6 @@ html.fx-glass-panels .fm-reveal {
 @property --c { syntax: "<length>"; inherits: false; initial-value: 7px; }
 
 @media (prefers-reduced-motion: reduce) { .fx-grain.move { animation: none; } }
+
+/* ---- sníh ---- */
+.fx-snow { position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: 56; pointer-events: none; }

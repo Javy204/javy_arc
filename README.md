@@ -73,3 +73,7 @@ Vlna ve velkých nadpisech (reaguje na myš, prst i scroll), vlastní kurzory (t
 - Nastavení je v `site.json` (klíč `fx`), build ho vypeče do `fx.js`; rozsahy a výchozí hodnoty jsou v `fxconf.py` (jediné místo, kde se přidává nový efekt).
 - Foťáky (`gear` v `site.json`) se zobrazí v About a jako štítky mezi poletujícími věcmi. Upravují se v záložce Vzhled nebo Texty webu.
 - Efekty se samy vypnou u lidí, kteří mají v systému „omezit pohyb". Na telefonu se nezobrazuje vlastní kurzor.
+
+### Sníh
+
+Padá po celém webu a usazuje se na dně obrazovky, na vrších písmen velkých nadpisů (ploché vršky T, E, F, Z, I, špičky A, kmeny H, U, V…), na horních hranách fotek a na panelech. Hromádky se sesouvají podle sklonu, přepadávají přes okraje a jedou se scrollem. Myš nebo prst vločky odfoukne, držení tlačítka hromádky shrabe a klik vyvolá závan. V záložce Vzhled je karta **Sníh** (množství, vítr, poryvy, kolik se usazuje, barva, kde se usazuje) a tlačítka **Vichřice** a **Sfouknout sníh** na zkoušku. Kdy sněžit: **Jen v zimě** (od 20. 11. do 15. 3., pak se vypne sám) nebo **Pořád**. V náhledu v administraci sněží vždy.

@@ -16,3 +16,4 @@ _site/
 
 # koš (smazané fotky/složky — mimo web)
 _trash/
+__pycache__/

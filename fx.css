@@ -128,4 +128,4 @@ html.fx-glass-panels .fm-reveal {
 @media (prefers-reduced-motion: reduce) { .fx-grain.move { animation: none; } }
 
 /* ---- sníh ---- */
-.fx-snow { position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: 56; pointer-events: none; }
+.fx-snow { position: fixed; left: 0; top: 0; z-index: 56; pointer-events: none; }  /* rozměr v px nastavuje fx.js podle viditelné plochy */

@@ -566,11 +566,15 @@
     }
 
     /* ---- setup / teardown ---- */
+    const coarse = !fine;                                   // telefon / tablet: lehčí kreslení
     function size() {
-      dpr = Math.min(devicePixelRatio || 1, 1.5); W = innerWidth; H = innerHeight;
+      dpr = coarse ? 1 : Math.min(devicePixelRatio || 1, 1.5);
+      const vv = window.visualViewport;
+      W = Math.round(vv ? vv.width : innerWidth); H = Math.round(vv ? vv.height : innerHeight);   // viditelná plocha (iOS: bez adresní lišty)
       cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+      cv.style.width = W + "px"; cv.style.height = H + "px";   // ne 100vh: na iPhonu je vyšší než viditelná plocha a sníh by se natáhl
     }
-    const targetN = () => Math.round(FX.snow.amount * 4.2 * clamp((W * H) / (1440 * 900), 0.4, 1.4));
+    const targetN = () => Math.round(FX.snow.amount * 4.2 * clamp((W * H) / (1440 * 900), 0.4, 1.4) * (coarse ? 0.75 : 1));
     function setup() {
       teardown();
       if (!snowOn()) return;
@@ -581,15 +585,26 @@
       last = 0; wake();
     }
     function teardown() { if (cv) { cv.remove(); cv = null; ctx = null; } flakes = []; surfaces = []; floorPile.p = null; plow = null; }
-    window.addEventListener("resize", () => { if (cv) { size(); target = targetN(); } });
+    const onSize = () => { if (cv) { size(); target = targetN(); } };
+    window.addEventListener("resize", onSize);
+    if (window.visualViewport) window.visualViewport.addEventListener("resize", onSize);
 
     /* ---- hraní: závan ---- */
+    const puff = (x, y) => {
+      const n = Math.round(10 + FX.snow.react * 0.25);
+      for (let i = 0; i < n; i++) { const a = rnd(0, 6.283), v = rnd(60, 240) * (0.5 + FX.snow.react / 100); spawn(x, y, Math.cos(a) * v, Math.sin(a) * v - 60, rnd(0.5, 1.2)); }
+      wake();
+    };
+    let tap = null;
     window.addEventListener("pointerdown", (e) => {
       if (!cv || !FX.snow.play) return;
-      const n = Math.round(10 + FX.snow.react * 0.25);
-      for (let i = 0; i < n; i++) { const a = rnd(0, 6.283), v = rnd(60, 240) * (0.5 + FX.snow.react / 100); spawn(e.clientX, e.clientY, Math.cos(a) * v, Math.sin(a) * v - 60, rnd(0.5, 1.2)); }
-      wake();
+      if (e.pointerType === "touch") tap = { t: performance.now(), x: e.clientX, y: e.clientY }; else puff(e.clientX, e.clientY);
     }, { passive: true });
+    window.addEventListener("pointerup", (e) => {          // prst: závan jen při klepnutí, ne když stránku posouváš
+      if (tap && cv && Math.hypot(e.clientX - tap.x, e.clientY - tap.y) < 12 && performance.now() - tap.t < 300) puff(tap.x, tap.y);
+      tap = null;
+    }, { passive: true });
+    window.addEventListener("pointercancel", () => { tap = null; }, { passive: true });
 
 
     /* ---- SNĚŽNÝ PLUH: když je dno naplněné, přijede a odhrne sníh pryč ---- */
@@ -684,7 +699,7 @@
       if (!cv) return false;
       const dt = last ? Math.min(0.05, (now - last) / 1000) : 0.016; last = now; frame++;
       const sn = FX.snow, t = now * 0.001, k60 = dt * 60;
-      collect(now);
+      if (!coarse || frame % 2 === 0) collect(now);          // na telefonu čti DOM jen každý druhý snímek
       const baseWind = sn.wind * 0.9;
       const storm = now < stormUntil ? 1 + Math.min(1, (stormUntil - now) / 1500) * 3 : 0;
       gust = Math.sin(t * 0.37) * Math.sin(t * 0.13 + 1.3) * sn.gust * 2.4 + Math.sin(t * 1.9) * sn.gust * 0.35 + storm * (60 + Math.sin(t * 2.3) * 35);

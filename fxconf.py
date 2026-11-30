@@ -65,6 +65,8 @@ SCHEMA = {
         "photos":  ("bool", True),              # na horních hranách fotek
         "ui":      ("bool", True),              # na panelech, kartách a lištách
         "play":    ("bool", True),              # klik = závan, držení = shrabování
+        "plow":    ("bool", True),              # sněžný pluh odhrne sníh ze dna, když se naplní
+        "plowAt":  ("num", 70, 30, 95),         # při kolika % zaplnění dna pluh přijede
     },
 }
 

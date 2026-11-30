@@ -8,7 +8,7 @@
    ============================================================ */
 (() => {
   "use strict";
-  const BAKED = /*site:fx*/{"cursor":{"lag":28,"size":32,"style":"dot"},"float":{"amount":22,"kind":"dust","react":true,"scroll":60,"speed":13},"glass":{"blur":8,"hud":true,"on":true,"panels":true,"saturate":152,"tint":27,"tone":"light"},"grain":{"amount":53,"move":true},"magnet":{"on":true,"strength":14},"snow":{"amount":45,"floor":true,"gust":35,"on":true,"photos":true,"pile":60,"play":true,"react":65,"season":"winter","size":50,"text":true,"tone":"white","ui":true,"wind":12},"text":{"mode":"repel","on":true,"outline":false,"radius":11,"scroll":11,"strength":5,"tail":100,"titles":true,"work":true}}/*/site:fx*/;
+  const BAKED = /*site:fx*/{"cursor":{"lag":28,"size":32,"style":"dot"},"float":{"amount":22,"kind":"dust","react":true,"scroll":60,"speed":13},"glass":{"blur":8,"hud":true,"on":true,"panels":true,"saturate":152,"tint":27,"tone":"light"},"grain":{"amount":53,"move":true},"magnet":{"on":true,"strength":14},"snow":{"amount":45,"floor":true,"gust":35,"on":true,"photos":true,"pile":60,"play":true,"plow":true,"plowAt":70,"react":65,"season":"winter","size":50,"text":true,"tone":"white","ui":true,"wind":12},"text":{"mode":"repel","on":true,"outline":false,"radius":11,"scroll":11,"strength":5,"tail":100,"titles":true,"work":true}}/*/site:fx*/;
   const GEAR = /*site:gear*/["SONY A7 IV","LEICA M3","FUJIFILM X-T20"]/*/site:gear*/;
   const html = document.documentElement;
   const preview = /[?&]fxp=1/.test(location.search);
@@ -388,6 +388,7 @@
     let cv = null, ctx = null, W = 0, H = 0, dpr = 1, flakes = [], surfaces = [], sprite = null, spriteTone = "";
     let last = 0, frame = 0, pvx = 0, pvy = 0, lpx = -9999, lpy = -9999, gust = 0, target = 0, stormUntil = 0, gen = 0;
     const landed = {};
+    let plow = null, lastPlowEnd = -1e9, fillAvg = 0;
     const piles = new WeakMap(), floorPile = { p: null };
     const gcache = new Map();
     const gcv = document.createElement("canvas"), gctx = gcv.getContext("2d", { willReadFrequently: true });
@@ -472,9 +473,9 @@
       const z = rnd(0.35, 1.5);
       return { x: rnd(-40, W + 40), y: top ? rnd(-H * 0.2, -10) : rnd(-20, H), vx: 0, vy: 40 + 50 * z, z, ph: rnd(0, 6.28), fr: rnd(0.6, 1.6), life: 0, free: false };
     }
-    function spawn(x, y, vx, vy, z) {
-      if (flakes.length > target + 80) return;
-      flakes.push({ x, y, vx, vy, z: z || rnd(0.5, 1.1), ph: rnd(0, 6.28), fr: rnd(0.6, 1.6), life: 0, free: true });
+    function spawn(x, y, vx, vy, z, ghost) {
+      if (flakes.length > target + 140) return;
+      flakes.push({ x, y, vx, vy, z: z || rnd(0.5, 1.1), ph: rnd(0, 6.28), fr: rnd(0.6, 1.6), life: 0, free: true, ghost: !!ghost });
     }
     function mkSprite() {
       const tone = FX.snow.tone; if (sprite && spriteTone === tone) return; spriteTone = tone;
@@ -579,7 +580,7 @@
       flakes = []; for (let i = 0; i < target; i++) flakes.push(newFlake(false));
       last = 0; wake();
     }
-    function teardown() { if (cv) { cv.remove(); cv = null; ctx = null; } flakes = []; surfaces = []; floorPile.p = null; }
+    function teardown() { if (cv) { cv.remove(); cv = null; ctx = null; } flakes = []; surfaces = []; floorPile.p = null; plow = null; }
     window.addEventListener("resize", () => { if (cv) { size(); target = targetN(); } });
 
     /* ---- hraní: závan ---- */
@@ -589,6 +590,95 @@
       for (let i = 0; i < n; i++) { const a = rnd(0, 6.283), v = rnd(60, 240) * (0.5 + FX.snow.react / 100); spawn(e.clientX, e.clientY, Math.cos(a) * v, Math.sin(a) * v - 60, rnd(0.5, 1.2)); }
       wake();
     }, { passive: true });
+
+
+    /* ---- SNĚŽNÝ PLUH: když je dno naplněné, přijede a odhrne sníh pryč ---- */
+    function startPlow() {
+      const s = clamp(W / 1100, 0.55, 1.15), len = 210 * s;
+      const dir = (plow && plow.dir) ? -plow.dir : (Math.random() < 0.5 ? 1 : -1);
+      plow = { dir, s, len, x: dir > 0 ? -len : W + len, v: clamp(W / 5.6, 190, 420), carry: 0, t: 0, tip: dir > 0 ? -len : W + len };
+    }
+    function plowStep(dt, now) {
+      const sn = FX.snow, fp = floorPile.p;
+      if (!plow) {
+        if (!sn.plow || !fp || !sn.floor) return;
+        if (frame % 8 === 0) { let sum = 0; for (let i = 0; i < fp.n; i++) sum += fp.h[i]; fillAvg = sum / (fp.n * Math.max(1, fp.cap)); }
+        if (fillAvg >= sn.plowAt / 100 && now - lastPlowEnd > 25000) startPlow();
+        return;
+      }
+      const pl = plow, s = pl.s, d = pl.dir;
+      pl.t += dt;
+      pl.x += d * pl.v * dt;
+      const tip = pl.x + d * pl.len * 0.62, tail = pl.x - d * pl.len * 0.55;
+      const bladeH = Math.max((fp ? fp.cap : 40) + 12, 58 * s);
+      pl.tip = tip; pl.bladeH = bladeH;
+      // odhrnout sníh ze sloupců pod nákladním autem (pluh je sváží před čepel)
+      if (fp) {
+        const i0 = clamp(Math.floor((Math.min(tip, tail)) / fp.cw), 0, fp.n - 1), i1 = clamp(Math.ceil((Math.max(tip, tail)) / fp.cw), 0, fp.n - 1);
+        for (let i = i0; i <= i1; i++) {
+          if (fp.h[i] > 0.05) { pl.carry += fp.h[i] * fp.cw; fp.h[i] = 0; }
+        }
+      }
+      // před čepelí roste valec; co se nevejde, odlétá
+      const maxCarry = bladeH * bladeH * 1.1;
+      if (pl.carry > maxCarry) {
+        const ex = pl.carry - maxCarry; pl.carry = maxCarry;
+        const n = Math.min(14, Math.ceil(ex / 12));
+        for (let k = 0; k < n; k++) spawn(tip + d * rnd(0, 26), H - bladeH * rnd(0.3, 1), d * (pl.v * rnd(0.5, 1.1) + rnd(30, 130)), -rnd(70, 230), rnd(0.5, 1.1), true);
+      }
+      if (Math.random() < 0.55) spawn(tip + d * rnd(4, 18), H - bladeH * rnd(0.2, 0.9), d * (pl.v * rnd(0.6, 1) + rnd(0, 80)), -rnd(40, 150), rnd(0.5, 1), true);   // vířící poprašek
+      // konec: pluh odjel mimo obrazovku → zbytek se vysype a začíná klid
+      if ((d > 0 && tail > W + 60) || (d < 0 && tail < -60)) {
+        const n = Math.min(40, Math.round(pl.carry / 14));
+        for (let k = 0; k < n; k++) spawn(d > 0 ? W - 4 : 4, H - rnd(4, bladeH), d * rnd(60, 220), -rnd(40, 200), rnd(0.5, 1.1), true);
+        lastPlowEnd = now; plow = null; fillAvg = 0;
+      }
+    }
+    function drawPlow() {
+      if (!plow) return;
+      const pl = plow, s = pl.s, d = pl.dir, tone = FX.snow.tone;
+      const body = tone === "ink" ? "#f3f1ea" : "#0c0b09", ink = tone === "ink" ? "#0c0b09" : "#f3f1ea";
+      const snowFill = tone === "ink" ? "#0c0b09" : tone === "ice" ? "#e4eefb" : "#ffffff";
+      const bh = (pl.bladeH || 60 * s) / s;                    // výška čepele v „jednotkách vozidla“
+      // valec sněhu před čepelí
+      const mh = Math.min(pl.bladeH * 0.98, Math.sqrt(pl.carry) * 1.05);
+      if (mh > 2) {
+        ctx.save(); ctx.translate(pl.tip, H); ctx.scale(d, 1);
+        ctx.beginPath(); ctx.moveTo(0, 2); ctx.lineTo(0, -mh * 0.85);
+        ctx.quadraticCurveTo(mh * 0.35, -mh * 1.08, mh * 0.9, -mh * 0.55); ctx.quadraticCurveTo(mh * 1.5, -mh * 0.18, mh * 1.9, 2); ctx.closePath();
+        ctx.fillStyle = snowFill; ctx.fill(); ctx.lineWidth = 1; ctx.strokeStyle = "rgba(40,55,80,.34)"; ctx.stroke(); ctx.restore();
+      }
+      ctx.save(); ctx.translate(pl.x, H); ctx.scale(d * s, s); ctx.lineJoin = "round";
+      const halo = (fn) => { ctx.lineWidth = 3; ctx.strokeStyle = "rgba(255,255,255,.65)"; ctx.stroke(); };
+      // korba (sypač)
+      ctx.beginPath(); ctx.moveTo(-100, -33); ctx.lineTo(-100, -60); ctx.lineTo(-64, -60); ctx.lineTo(-52, -70); ctx.lineTo(4, -70); ctx.lineTo(4, -33); ctx.closePath();
+      ctx.fillStyle = body; ctx.fill(); halo();
+      ctx.beginPath(); ctx.moveTo(-96, -57); ctx.lineTo(-62, -57); ctx.moveTo(-96, -48); ctx.lineTo(0, -48); ctx.strokeStyle = ink; ctx.globalAlpha = 0.5; ctx.lineWidth = 1.2; ctx.stroke(); ctx.globalAlpha = 1;
+      // kabina
+      ctx.beginPath(); ctx.moveTo(8, -33); ctx.lineTo(8, -78); ctx.lineTo(54, -78); ctx.lineTo(76, -52); ctx.lineTo(82, -33); ctx.closePath();
+      ctx.fillStyle = body; ctx.fill(); halo();
+      ctx.beginPath(); ctx.moveTo(18, -72); ctx.lineTo(18, -52); ctx.lineTo(66, -52); ctx.lineTo(51, -72); ctx.closePath(); ctx.fillStyle = ink; ctx.globalAlpha = 0.85; ctx.fill(); ctx.globalAlpha = 1;
+      // podvozek
+      ctx.fillStyle = body; ctx.fillRect(-100, -34, 186, 9);
+      // rám čepele + čepel
+      ctx.beginPath(); ctx.moveTo(80, -30); ctx.lineTo(104, -22); ctx.lineTo(104, -14); ctx.lineTo(80, -22); ctx.closePath(); ctx.fillStyle = body; ctx.fill();
+      ctx.beginPath(); ctx.moveTo(100, 1); ctx.lineTo(126, -2); ctx.lineTo(132, -bh); ctx.lineTo(106, -bh + 8); ctx.closePath();
+      ctx.fillStyle = ink; ctx.fill(); ctx.lineWidth = 2.4; ctx.strokeStyle = body; ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(110, -6); ctx.lineTo(113, -bh + 14); ctx.strokeStyle = body; ctx.globalAlpha = 0.35; ctx.lineWidth = 1.4; ctx.stroke(); ctx.globalAlpha = 1;
+      // kola
+      for (const wx of [-62, -26, 48]) {
+        ctx.beginPath(); ctx.arc(wx, -17, 17, 0, 6.2832); ctx.fillStyle = body; ctx.fill(); halo();
+        ctx.beginPath(); ctx.arc(wx, -17, 7, 0, 6.2832); ctx.fillStyle = ink; ctx.fill();
+        ctx.save(); ctx.translate(wx, -17); ctx.rotate(pl.t * pl.v * d / 17 / s * 0.9); ctx.strokeStyle = body; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(-7, 0); ctx.lineTo(7, 0); ctx.moveTo(0, -7); ctx.lineTo(0, 7); ctx.stroke(); ctx.restore();
+      }
+      // maják: jediná barva, jantarová; bliká
+      const on = Math.floor(pl.t * 5) % 2 === 0;
+      ctx.fillStyle = on ? "#ffb000" : "#6b4a00"; ctx.fillRect(24, -86, 22, 8);
+      if (on) { const g = ctx.createRadialGradient(35, -84, 2, 35, -84, 38); g.addColorStop(0, "rgba(255,176,0,.75)"); g.addColorStop(1, "rgba(255,176,0,0)"); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(35, -84, 38, 0, 6.2832); ctx.fill(); }
+      // světlo
+      ctx.fillStyle = "#fff4c2"; ctx.fillRect(78, -48, 6, 8);
+      ctx.restore();
+    }
 
     function step(now) {
       if (!cv) return false;
@@ -617,7 +707,7 @@
         f.life += dt;
         const fall = (38 + 60 * f.z) * (0.8 + sn.amount / 250);
         const tvx = wind * f.z * 0.55 + Math.sin(t * f.fr + f.ph) * (16 + 14 * f.z), tvy = fall + Math.cos(t * f.fr * 0.8 + f.ph) * 8 - sv * 3.2;
-        f.vx += (tvx - f.vx) * 0.035 * k60; f.vy += (tvy - f.vy) * 0.035 * k60;
+        if (!f.ghost) { f.vx += (tvx - f.vx) * 0.035 * k60; f.vy += (tvy - f.vy) * 0.035 * k60; }
         if (P.inside && react > 0) {
           const dx = f.x - P.x, dy = f.y - P.y, d2 = dx * dx + dy * dy;
           if (d2 < R * R) {
@@ -627,6 +717,7 @@
         }
         const py = f.y;
         f.x += f.vx * dt; f.y += f.vy * dt;
+        if (f.ghost) { f.vy += 160 * dt; if (f.life > 1.5) flakes.splice(i, 1); continue; }   // rozprášený sníh od pluhu: nic nesype, jen odletí a vyblednou
         if (f.vy > 0 && sn.pile > 0) {
           const y0 = py, y1 = f.y; let best = null, by = Infinity;
           for (let b = Math.floor(Math.min(y0, y1) / 64); b <= Math.floor(Math.max(y0, y1) / 64) + 1; b++) {
@@ -642,7 +733,7 @@
           if (best) {
             const r = (1.2 + f.z * 1.4) * sizeK;
             landed[best.kind] = (landed[best.kind] || 0) + 1;
-            addSnow(best, f.x, Math.PI * r * r * 2.4 * (0.5 + pk * 0.7));
+            addSnow(best, f.x, Math.PI * r * r * 2.4 * (0.5 + pk * 0.7) * (best.kind === "floor" ? 2.2 : 1));
             if (flakes.length > target) flakes.splice(i, 1); else Object.assign(f, newFlake(true));
             continue;
           }
@@ -669,6 +760,7 @@
           }
         }
       }
+      plowStep(dt, now);
       draw();
       return true;
     }
@@ -701,16 +793,19 @@
         }
         ctx.fill(fp); ctx.stroke(ep);                  // obrys jen po horním okraji, ne podél písmene
       }
+      drawPlow();
       const sk = 0.5 + FX.snow.size / 100;
       for (const f of flakes) {
         const r = (1.4 + f.z * 2.1) * sk;
-        ctx.globalAlpha = clamp(0.45 + f.z * 0.4, 0.4, 1); ctx.drawImage(sprite, f.x - r * 1.6, f.y - r * 1.6, r * 3.2, r * 3.2);
+        ctx.globalAlpha = clamp(0.45 + f.z * 0.4, 0.4, 1) * (f.ghost ? clamp(1.5 - f.life, 0, 1) : 1); ctx.drawImage(sprite, f.x - r * 1.6, f.y - r * 1.6, r * 3.2, r * 3.2);
       }
       ctx.globalAlpha = 1;
     }
     const storm = () => { stormUntil = performance.now() + 6500; for (let i = 0; i < Math.min(120, target); i++) spawn(rnd(-60, W), rnd(-H * 0.2, H * 0.6), rnd(60, 160), rnd(20, 90), rnd(0.5, 1.2)); wake(); };
     const clearAll = () => { gen++; wake(); };
-    return { setup, teardown, step, active, storm, clearAll, dbg: () => ({ landed, flakes: flakes.length, target, surfaces: surfaces.length, floor: floorPile.p ? Array.from(floorPile.p.h).reduce((a, b) => a + b, 0) : -1, kinds: surfaces.reduce((m, s) => (m[s.kind] = (m[s.kind] || 0) + 1, m), {}), withSnow: surfaces.filter((s) => s.pile.h.some((v) => v > 0.25)).length }) };
+    const plowNow = () => { if (!plow) startPlow(); wake(); };
+    const debugFill = (v) => { if (floorPile.p) floorPile.p.h.fill(v); };
+    return { setup, teardown, step, active, storm, clearAll, plowNow, debugFill, dbg: () => ({ plow: !!plow, fill: +fillAvg.toFixed(2), landed, flakes: flakes.length, target, surfaces: surfaces.length, floor: floorPile.p ? Array.from(floorPile.p.h).reduce((a, b) => a + b, 0) : -1, kinds: surfaces.reduce((m, s) => (m[s.kind] = (m[s.kind] || 0) + 1, m), {}), withSnow: surfaces.filter((s) => s.pile.h.some((v) => v > 0.25)).length }) };
   })();
 
   /* ============================================================
@@ -754,7 +849,7 @@
   // názvy shootů ve WORK vznikají až po načtení manifestu — zachytí je MutationObserver; pro jistotu ještě jednou
   window.addEventListener("load", () => setTimeout(() => { text.setup(); wake(); }, 600));
 
-  window.__fx = { apply, get: () => FX, snow: () => snow.dbg(), cmd: (c) => { if (c === "storm") snow.storm(); else if (c === "clear") snow.clearAll(); } };
+  window.__fx = { apply, get: () => FX, snow: () => snow.dbg(), cmd: (c) => { if (c === "storm") snow.storm(); else if (c === "clear") snow.clearAll(); else if (c === "plow") snow.plowNow(); else if (c === "fill") snow.debugFill(38); } };
   if (preview) {
     html.classList.add("fx-preview");
     window.addEventListener("message", (e) => {

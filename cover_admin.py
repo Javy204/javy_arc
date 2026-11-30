@@ -908,7 +908,8 @@ const LK_UI=[
    {k:'amount',t:'range',label:'Množství'},{k:'size',t:'range',label:'Velikost vloček'},{k:'wind',t:'range',label:'Vítr (záporný = zprava)'},{k:'gust',t:'range',label:'Poryvy'},
    {k:'pile',t:'range',label:'Kolik se ho usazuje'},{k:'react',t:'range',label:'Citlivost na myš / prst'},{k:'tone',t:'seg',label:'Barva'},
    {k:'floor',t:'sw',label:'Usazuje se na spodu obrazovky'},{k:'text',t:'sw',label:'Na písmenech nadpisů'},{k:'photos',t:'sw',label:'Na horních hranách fotek'},{k:'ui',t:'sw',label:'Na panelech a kartách'},
-   {k:'play',t:'sw',label:'Klik = závan, držení = shrabování'},{t:'snowbtns'}]},
+   {k:'play',t:'sw',label:'Klik = závan, držení = shrabování'},
+   {k:'plow',t:'sw',label:'Sněžný pluh odhrne sníh ze dna'},{k:'plowAt',t:'range',label:'Pluh přijede, když je dno zasněžené na (%)'},{t:'snowbtns'}]},
  {sec:'grain',ico:'▒',title:'Filmové zrno',note:'Jemný šum přes celou stránku.',rows:[{k:'amount',t:'range',label:'Množství'},{k:'move',t:'sw',label:'Zrno se hýbe'}]},
  {sec:'magnet',ico:'⊙',title:'Magnetická tlačítka',note:'Odkazy a tlačítka se přitáhnou ke kurzoru, když se přiblížíš.',master:'on',rows:[{k:'strength',t:'range',label:'Síla přitahování'}]}
 ];
@@ -952,7 +953,7 @@ function renderLook(){
       sw.onclick=()=>{LK.fx[c.sec][c.master]=!LK.fx[c.sec][c.master]; sw.classList.toggle('on',LK.fx[c.sec][c.master]); card.classList.toggle('off',!LK.fx[c.sec][c.master]); lkPush();}; head.appendChild(sw);}
     card.append(head,lkEl('p','lk-note',esc(c.note)));
     const rows=lkEl('div','lk-rows');
-    c.rows.forEach(r=>{if(r.t==='snowbtns'){const rw=lkEl('div','lk-row'); const bx=lkEl('div','lk-seg'); const b1=lkEl('button',null,'💨 Vichřice'), b2=lkEl('button',null,'🧹 Sfouknout sníh'); b1.type=b2.type='button'; b1.onclick=()=>lkCmd('storm'); b2.onclick=()=>lkCmd('clear'); bx.append(b1,b2); rw.appendChild(bx); rows.appendChild(rw); return;} rows.appendChild(r.t==='range'?lkRange(c.sec,r.k,r.label):r.t==='sw'?lkSwitch(c.sec,r.k,r.label):lkSeg(c.sec,r.k,r.big));});
+    c.rows.forEach(r=>{if(r.t==='snowbtns'){const rw=lkEl('div','lk-row'); const bx=lkEl('div','lk-seg'); const b1=lkEl('button',null,'💨 Vichřice'), b2=lkEl('button',null,'🧹 Sfouknout sníh'), b3=lkEl('button',null,'🚜 Pošli pluh'); b1.type=b2.type=b3.type='button'; b1.onclick=()=>lkCmd('storm'); b2.onclick=()=>lkCmd('clear'); b3.onclick=()=>lkCmd('plow'); bx.append(b1,b2,b3); rw.appendChild(bx); rows.appendChild(rw); return;} rows.appendChild(r.t==='range'?lkRange(c.sec,r.k,r.label):r.t==='sw'?lkSwitch(c.sec,r.k,r.label):lkSeg(c.sec,r.k,r.big));});
     card.appendChild(rows); box.appendChild(card);
   });
   // foťáky

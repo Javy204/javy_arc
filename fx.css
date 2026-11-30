@@ -1,0 +1,127 @@
+/* ============================================================
+   JAVY — FX styly (kurzory, sklo, poletující prvky, zrno, písmena nadpisů)
+   Zapíná se třídami na <html>, které nastavuje fx.js podle nastavení z administrace.
+   ============================================================ */
+
+/* ---- písmena nadpisů: jen posun přes top/left, takže se kerning nemění ---- */
+.fxc { position: relative; }
+.fxc.fxo { color: transparent; -webkit-text-stroke: .018em var(--fxi, currentColor); }
+html.fx-text .line { overflow: visible; }          /* vlna smí vyjet nad/pod řádek */
+
+/* ---- kurzor ---- */
+html.fx-cur-on, html.fx-cur-on * { cursor: none !important; }
+.fx-cur {
+  --s: 34px;
+  position: fixed; left: 0; top: 0; z-index: 99999; pointer-events: none; opacity: 0;
+  mix-blend-mode: difference; color: #fff; will-change: transform; transition: opacity .2s ease;
+}
+.fx-cur i, .fx-cur b { position: absolute; display: block; }
+.fx-cur .t { left: calc(var(--s) * .55 + 8px); top: -6px; font: 700 10px/1 Arial, sans-serif; letter-spacing: .16em; white-space: nowrap; }
+/* dot */
+.fx-cur[data-s="dot"] .a { width: calc(var(--s) * .3); height: calc(var(--s) * .3); margin: calc(var(--s) * -.15) 0 0 calc(var(--s) * -.15); border-radius: 50%; background: currentColor; transition: transform .25s cubic-bezier(.2, .8, .2, 1); }
+.fx-cur[data-s="dot"].hov .a { transform: scale(2.4); }
+.fx-cur[data-s="dot"].down .a { transform: scale(.7); }
+/* ring */
+.fx-cur[data-s="ring"] .a { width: var(--s); height: var(--s); margin: calc(var(--s) * -.5) 0 0 calc(var(--s) * -.5); border: 1.5px solid currentColor; border-radius: 50%; transition: transform .3s cubic-bezier(.2, .8, .2, 1); }
+.fx-cur[data-s="ring"] .b { width: 4px; height: 4px; margin: -2px 0 0 -2px; border-radius: 50%; background: currentColor; }
+.fx-cur[data-s="ring"].hov .a { transform: scale(1.55); }
+.fx-cur[data-s="ring"].down .a { transform: scale(.7); }
+/* cross — jemné zaměřovací kříže s mezerou uprostřed */
+.fx-cur[data-s="cross"] .a { width: calc(var(--s) * 2); height: 1px; margin: -.5px 0 0 calc(var(--s) * -1); background: linear-gradient(90deg, currentColor calc(50% - 7px), transparent calc(50% - 7px), transparent calc(50% + 7px), currentColor calc(50% + 7px)); transition: transform .3s ease; }
+.fx-cur[data-s="cross"] .b { width: 1px; height: calc(var(--s) * 2); margin: calc(var(--s) * -1) 0 0 -.5px; background: linear-gradient(180deg, currentColor calc(50% - 7px), transparent calc(50% - 7px), transparent calc(50% + 7px), currentColor calc(50% + 7px)); transition: transform .3s ease; }
+.fx-cur[data-s="cross"].hov .a { transform: scaleX(.5); }
+.fx-cur[data-s="cross"].hov .b { transform: scaleY(.5); }
+.fx-cur[data-s="cross"].down .a, .fx-cur[data-s="cross"].down .b { opacity: .5; }
+/* finder — hledáček: čtyři rohy kolem místa zaostření, na odkazu se rozevřou, klik = AF lock */
+.fx-cur[data-s="finder"] i { width: calc(var(--s) * .28); height: calc(var(--s) * .28); transition: transform .35s cubic-bezier(.2, .8, .2, 1); border: 0 solid currentColor; }
+.fx-cur[data-s="finder"] .c1 { left: calc(var(--s) * -.5); top: calc(var(--s) * -.5); border-width: 1.5px 0 0 1.5px; }
+.fx-cur[data-s="finder"] .c2 { right: calc(var(--s) * -.5); top: calc(var(--s) * -.5); border-width: 1.5px 1.5px 0 0; }
+.fx-cur[data-s="finder"] .c3 { left: calc(var(--s) * -.5); bottom: calc(var(--s) * -.5); border-width: 0 0 1.5px 1.5px; }
+.fx-cur[data-s="finder"] .c4 { right: calc(var(--s) * -.5); bottom: calc(var(--s) * -.5); border-width: 0 1.5px 1.5px 0; }
+.fx-cur[data-s="finder"] .b { width: 3px; height: 3px; margin: -1.5px 0 0 -1.5px; background: currentColor; border-radius: 50%; }
+.fx-cur[data-s="finder"] .t { left: calc(var(--s) * .5 + 8px); top: calc(var(--s) * -.5); }
+.fx-cur[data-s="finder"].hov .c1 { transform: translate(-6px, -6px); }
+.fx-cur[data-s="finder"].hov .c2 { transform: translate(6px, -6px); }
+.fx-cur[data-s="finder"].hov .c3 { transform: translate(-6px, 6px); }
+.fx-cur[data-s="finder"].hov .c4 { transform: translate(6px, 6px); }
+.fx-cur[data-s="finder"].down .c1 { transform: translate(5px, 5px); }
+.fx-cur[data-s="finder"].down .c2 { transform: translate(-5px, 5px); }
+.fx-cur[data-s="finder"].down .c3 { transform: translate(5px, -5px); }
+.fx-cur[data-s="finder"].down .c4 { transform: translate(-5px, -5px); }
+/* blend — velký invertující kruh */
+.fx-cur[data-s="blend"] .a { width: calc(var(--s) * 1.7); height: calc(var(--s) * 1.7); margin: calc(var(--s) * -.85) 0 0 calc(var(--s) * -.85); border-radius: 50%; background: currentColor; transition: transform .35s cubic-bezier(.2, .8, .2, 1); }
+.fx-cur[data-s="blend"].hov .a { transform: scale(1.6); }
+.fx-cur[data-s="blend"].down .a { transform: scale(.55); }
+/* label — tečka a popisek podle toho, nad čím je */
+.fx-cur[data-s="label"] .a { width: 8px; height: 8px; margin: -4px 0 0 -4px; border-radius: 50%; background: currentColor; transition: transform .25s ease; }
+.fx-cur[data-s="label"].hov .a { transform: scale(1.8); }
+.fx-cur[data-s="label"] .t { left: 14px; top: -5px; }
+
+/* ---- mražené sklo (Apple-style) ---- */
+html.fx-glass {
+  --g-fg: #fff;
+  --g-bg: rgba(14, 13, 11, var(--g-a, .38));
+  --g-line: rgba(255, 255, 255, .22);
+  --g-shadow: 0 10px 40px rgba(0, 0, 0, .28), inset 0 1px 0 rgba(255, 255, 255, .22);
+}
+html.fx-glass.fx-glass-light {
+  --g-fg: #0c0b09;
+  --g-bg: rgba(246, 244, 238, var(--g-a, .38));
+  --g-line: rgba(255, 255, 255, .55);
+  --g-shadow: 0 10px 40px rgba(0, 0, 0, .16), inset 0 1px 0 rgba(255, 255, 255, .7);
+}
+html.fx-glass-hud .hud {
+  left: 10px; right: 10px; top: 10px; padding: 9px 14px; border-radius: 16px;
+  mix-blend-mode: normal; color: var(--g-fg);
+  background: var(--g-bg); border: 1px solid var(--g-line); box-shadow: var(--g-shadow);
+  -webkit-backdrop-filter: blur(var(--g-blur, 16px)) saturate(var(--g-sat, 1.5)); backdrop-filter: blur(var(--g-blur, 16px)) saturate(var(--g-sat, 1.5));
+}
+html.fx-glass-hud .hud .back { border-color: var(--g-fg); color: var(--g-fg); border-radius: 9px; }
+html.fx-glass-panels .ss {
+  background: color-mix(in srgb, #0c0b09 calc(var(--g-a, .38) * 100% + 22%), transparent);
+  border-top: 1px solid var(--g-line); box-shadow: var(--g-shadow);
+  -webkit-backdrop-filter: blur(var(--g-blur, 16px)) saturate(var(--g-sat, 1.5)); backdrop-filter: blur(var(--g-blur, 16px)) saturate(var(--g-sat, 1.5));
+}
+html.fx-glass-panels .light-bar {
+  border-radius: 14px; margin: 0 12px 12px; background: var(--g-bg); border: 1px solid var(--g-line); color: var(--g-fg); box-shadow: var(--g-shadow);
+  -webkit-backdrop-filter: blur(var(--g-blur, 16px)) saturate(var(--g-sat, 1.5)); backdrop-filter: blur(var(--g-blur, 16px)) saturate(var(--g-sat, 1.5));
+}
+html.fx-glass-panels .fm-reveal {
+  border-radius: 12px; padding: 9px 14px; border: 1px solid var(--g-line); background: var(--g-bg); color: var(--g-fg); mix-blend-mode: normal;
+  -webkit-backdrop-filter: blur(var(--g-blur, 16px)) saturate(var(--g-sat, 1.5)); backdrop-filter: blur(var(--g-blur, 16px)) saturate(var(--g-sat, 1.5));
+}
+
+/* ---- zrno ---- */
+.fx-grain {
+  position: fixed; inset: -50%; z-index: 58; pointer-events: none; opacity: .1;
+  background-image: var(--grain); background-size: 160px 160px; mix-blend-mode: multiply;
+}
+.fx-grain.move { animation: fxGrain .8s steps(1) infinite; }
+@keyframes fxGrain {
+  0% { transform: translate(0, 0); } 12% { transform: translate(-7%, 4%); } 25% { transform: translate(5%, -9%); }
+  37% { transform: translate(-3%, 8%); } 50% { transform: translate(9%, 2%); } 62% { transform: translate(-8%, -5%); }
+  75% { transform: translate(4%, 7%); } 87% { transform: translate(-5%, -8%); } 100% { transform: translate(0, 0); }
+}
+
+/* ---- poletující prvky ---- */
+.fx-float { position: fixed; inset: 0; z-index: 57; pointer-events: none; overflow: hidden; mix-blend-mode: difference; color: #fff; transition: opacity .4s ease; }
+.fxf { position: absolute; left: 0; top: 0; will-change: transform, opacity; opacity: 0; font-family: Arial, "Helvetica Neue", Helvetica, sans-serif; }
+.fxf.marks { font-weight: 900; line-height: 1; }
+.fxf.crosses { background: linear-gradient(currentColor, currentColor) center / 100% 1px no-repeat, linear-gradient(currentColor, currentColor) center / 1px 100% no-repeat; }
+.fxf.gear { font-weight: 700; letter-spacing: .24em; text-transform: uppercase; white-space: nowrap; }
+.fxf.gear.v { writing-mode: vertical-rl; }
+.fxf.dust { border-radius: 50%; background: currentColor; }
+.fxf.frames {
+  --c: 7px;
+  background:
+    linear-gradient(currentColor, currentColor) left top / var(--c) 1px no-repeat, linear-gradient(currentColor, currentColor) left top / 1px var(--c) no-repeat,
+    linear-gradient(currentColor, currentColor) right top / var(--c) 1px no-repeat, linear-gradient(currentColor, currentColor) right top / 1px var(--c) no-repeat,
+    linear-gradient(currentColor, currentColor) left bottom / var(--c) 1px no-repeat, linear-gradient(currentColor, currentColor) left bottom / 1px var(--c) no-repeat,
+    linear-gradient(currentColor, currentColor) right bottom / var(--c) 1px no-repeat, linear-gradient(currentColor, currentColor) right bottom / 1px var(--c) no-repeat;
+  transition: --c .4s ease;
+}
+.fxf.frames.lock { --c: 16px; }
+.fxf.frames em { position: absolute; left: 0; top: calc(100% + 6px); font: 700 8.5px/1 Arial, sans-serif; font-style: normal; letter-spacing: .14em; white-space: nowrap; opacity: .85; }
+@property --c { syntax: "<length>"; inherits: false; initial-value: 7px; }
+
+@media (prefers-reduced-motion: reduce) { .fx-grain.move { animation: none; } }

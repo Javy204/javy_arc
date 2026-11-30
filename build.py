@@ -9,7 +9,7 @@
 #
 # Manifest je AUTOGENEROVANÝ — needituj ho ručně.
 
-import os, re, json, shutil, subprocess, html, hashlib
+import os, sys, re, json, shutil, subprocess, html, hashlib
 from urllib.parse import quote, unquote
 
 PHOTOS = "photos"
@@ -251,6 +251,32 @@ def bake_grade():
         print("výchozí grading FOTOMATU zapsán do lab/fotomat.js")
 
 bake_grade()
+
+# ═══════════════════════════════════════════════════════════════
+#  VIZUÁLNÍ EFEKTY (site.json → "fx", "gear")  →  fx.js
+#  Nastavení se prožene fxconf.sanitize() (jen čísla v rozsahu, ano/ne, hodnoty ze seznamu)
+#  a vypeče se do konstant BAKED a GEAR v fx.js. Ruční úprava fx.js tam nemá co dělat.
+# ═══════════════════════════════════════════════════════════════
+def bake_fx():
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    try:
+        import fxconf
+        with open("site.json", encoding="utf-8") as f:
+            site = json.load(f)
+        with open("fx.js", encoding="utf-8") as f:
+            src = f.read()
+    except Exception:
+        return
+    fx = json.dumps(fxconf.sanitize(site.get("fx")), separators=(",", ":"), sort_keys=True)
+    gear = json.dumps(fxconf.gear_list(site.get("gear")), ensure_ascii=False, separators=(",", ":"))
+    out = re.sub(r"/\*site:fx\*/.*?/\*/site:fx\*/", lambda m: f"/*site:fx*/{fx}/*/site:fx*/", src, count=1, flags=re.S)
+    out = re.sub(r"/\*site:gear\*/.*?/\*/site:gear\*/", lambda m: f"/*site:gear*/{gear}/*/site:gear*/", out, count=1, flags=re.S)
+    if out != src:
+        with open("fx.js", "w", encoding="utf-8") as f:
+            f.write(out)
+        print("vizuální efekty zapsány do fx.js")
+
+bake_fx()
 
 # ═══════════════════════════════════════════════════════════════
 #  CACHE-BUSTING: ?v=… u skriptů a stylesheetů v HTML = otisk obsahu souboru.

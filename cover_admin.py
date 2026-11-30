@@ -14,6 +14,7 @@
 import os, re, sys, json, shutil, time, subprocess, webbrowser, threading, secrets
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse, parse_qs, unquote
+import fxconf
 
 PHOTOS = "photos"
 TRASH = "_trash"
@@ -173,7 +174,7 @@ def to_trash(full):
 
 # ---------- texty webu (site.json) ----------
 SITE_FILE = "site.json"
-SITE_TEXT_KEYS = ["name", "kicker", "est", "tagline", "about", "based", "shoots", "since", "footer"]
+SITE_TEXT_KEYS = ["name", "kicker", "est", "tagline", "about", "based", "shoots", "gear", "since", "footer"]
 
 def load_site():
     try:
@@ -190,11 +191,27 @@ def save_site(d):
         for c in d.get("contacts", []) if isinstance(c, dict) and str(c.get("label", "")).strip() and str(c.get("text", "")).strip()
     ]
     fm = d.get("fotomat", {})
+    out["fx"] = fxconf.sanitize(load_site().get("fx"))          # záložka Texty vzhled nepřepisuje
     out["fotomat"] = {k: v for k, v in (fm.items() if isinstance(fm, dict) else [])
                       if re.fullmatch(r"[A-Za-z]+", str(k)) and k != "sat"
                       and isinstance(v, (int, float)) and not isinstance(v, bool)}
     with open(SITE_FILE, "w", encoding="utf-8") as f:
         json.dump(out, f, ensure_ascii=False, indent=2)
+        f.write("\n")
+
+def fx_state():
+    site = load_site()
+    return {"fx": fxconf.sanitize(site.get("fx")), "defaults": fxconf.defaults(), "schema": fxconf.schema_for_ui(),
+            "presets": {k: {"label": v["label"], "note": v["note"], "fx": v["fx"]} for k, v in fxconf.PRESETS.items()},
+            "gear": str(site.get("gear", "")), "gearList": fxconf.gear_list(site.get("gear"))}
+
+def act_fx(fx, gear):
+    site = load_site()
+    site["fx"] = fxconf.sanitize(fx)
+    if gear is not None:
+        site["gear"] = " · ".join(fxconf.gear_list(gear))
+    with open(SITE_FILE, "w", encoding="utf-8") as f:
+        json.dump(site, f, ensure_ascii=False, indent=2)
         f.write("\n")
 
 # ---------- brána ARC (arc.js) ----------
@@ -457,6 +474,42 @@ PAGE = r"""<!doctype html><html lang="cs"><head><meta charset="utf-8">
   .skeleton{height:74px;border-radius:var(--r);background:linear-gradient(90deg,var(--panel) 25%,var(--panel2) 50%,var(--panel) 75%);background-size:200% 100%;animation:sh 1.2s infinite}
   @keyframes sh{to{background-position:-200% 0}}
   .panel{max-width:780px}
+  .view.wide{max-width:1640px}
+  .lk-top{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:18px}
+  .lk-presets{display:flex;gap:8px;flex-wrap:wrap}
+  .lk-preset{display:flex;flex-direction:column;align-items:flex-start;gap:1px;padding:9px 14px;border-radius:12px;text-align:left}
+  .lk-preset b{font-size:13px} .lk-preset span{font-size:11.5px;color:var(--mut);font-weight:500}
+  .lk-grid{display:grid;grid-template-columns:minmax(340px,430px) minmax(0,1fr);gap:22px;align-items:start}
+  .lk-ctl{display:flex;flex-direction:column;gap:12px;padding-bottom:10px;min-width:0}
+  .lk-card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px 16px 8px}
+  .lk-head{display:flex;align-items:center;gap:11px;margin-bottom:4px}
+  .lk-ico{width:32px;height:32px;border-radius:10px;background:var(--panel2);display:grid;place-items:center;font-size:16px;flex:none}
+  .lk-head h3{margin:0;font-size:14px;font-weight:700;flex:1}
+  .lk-note{color:var(--mut);font-size:12.5px;margin:2px 0 14px;line-height:1.5}
+  .lk-rows{transition:opacity .2s,filter .2s}
+  .lk-card.off .lk-rows{opacity:.35;pointer-events:none;filter:saturate(0)}
+  .lk-row{display:grid;grid-template-columns:1fr auto;gap:6px 12px;align-items:center;margin-bottom:12px}
+  .lk-row>label{font-size:12.5px;color:var(--mut)}
+  .lk-row output{font-size:12px;font-variant-numeric:tabular-nums;min-width:30px;text-align:right}
+  .lk-row input[type=range]{grid-column:1/-1;width:100%;margin:0;accent-color:var(--acc)}
+  .lk-row .lk-seg{grid-column:1/-1}
+  .lk-seg{display:flex;flex-wrap:wrap;gap:6px}
+  .lk-seg button{padding:6px 11px;border-radius:8px;font-size:12px}
+  .lk-seg button.on{background:var(--acc);color:var(--accfg);border-color:var(--acc)}
+  .lk-seg.big button{display:flex;flex-direction:column;align-items:center;gap:3px;min-width:64px;padding:8px 6px;font-size:11px}
+  .lk-seg.big button i{font-style:normal;font-size:19px;line-height:1}
+  .lk-sw{position:relative;width:40px;height:23px;border-radius:99px;background:var(--line2);padding:0;border:0;flex:none}
+  .lk-sw::after{content:"";position:absolute;left:3px;top:3px;width:17px;height:17px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.35);transition:transform .2s cubic-bezier(.3,.9,.3,1)}
+  .lk-sw.on{background:var(--ok)} .lk-sw.on::after{transform:translateX(17px)}
+  .lk-sw:hover{background:var(--dim)} .lk-sw.on:hover{background:var(--ok);opacity:.9}
+  .lk-save{position:sticky;bottom:14px;z-index:5;display:flex;align-items:center;gap:10px;padding:12px 14px;border-radius:14px;
+           background:color-mix(in srgb,var(--panel) 88%,transparent);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border:1px solid var(--line2);box-shadow:var(--sh)}
+  .lk-prev{position:sticky;top:76px;min-width:0}
+  .lk-prevhead{display:flex;align-items:center;gap:12px;margin-bottom:10px;flex-wrap:wrap}
+  .lk-hint{color:var(--mut);font-size:12.5px}
+  .lk-stage{position:relative;height:calc(100vh - 150px);min-height:460px;border-radius:16px;overflow:hidden;border:1px solid var(--line);background:#161617}
+  .lk-stage iframe{position:absolute;left:0;top:0;border:0;background:#fff;transform-origin:top left}
+  @media (max-width:1100px){.lk-grid{grid-template-columns:1fr}.lk-prev{position:static}.lk-stage{height:70vh}}
   .card{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:20px;margin-bottom:16px}
   .card h2{font-size:12px;letter-spacing:.14em;text-transform:uppercase;margin:0 0 4px;color:var(--mut);font-weight:700}
   .card p.note{color:var(--mut);font-size:13px;line-height:1.55;margin:4px 0 16px}
@@ -492,6 +545,7 @@ PAGE = r"""<!doctype html><html lang="cs"><head><meta charset="utf-8">
   <nav class="tabs" role="tablist">
     <button data-tab="Photos" class="on">Fotky</button>
     <button data-tab="Site">Texty webu</button>
+    <button data-tab="Look">Vzhled</button>
     <button data-tab="Adv">Pokročilé</button>
     <button data-tab="Publish">Publikovat</button>
   </nav>
@@ -521,6 +575,26 @@ PAGE = r"""<!doctype html><html lang="cs"><head><meta charset="utf-8">
   </div>
   <div class="row2"><button class="primary" id="saveSite">Uložit texty</button></div>
 </div></div>
+
+<div id="viewLook" class="view wide">
+  <div class="lk-top">
+    <div class="lk-presets" id="lkPresets"></div>
+    <span class="spacer"></span>
+    <button id="lkRandom" title="Náhodná kombinace — zkus, co tě překvapí">🎲 Překvap mě</button>
+    <button id="lkRevert">↺ Zpět na uložené</button>
+  </div>
+  <div class="lk-grid">
+    <div class="lk-ctl" id="lkCtl"></div>
+    <div class="lk-prev">
+      <div class="lk-prevhead">
+        <div class="lk-seg" id="lkDev"><button data-d="desktop" class="on">Počítač</button><button data-d="phone">Telefon</button></div>
+        <span class="lk-hint">Pohybuj myší nad náhledem a scrolluj — změny se projeví hned. Je to opravdový web.</span>
+        <span class="spacer"></span><button class="mini" id="lkReload" title="Načíst náhled znovu">↻</button>
+      </div>
+      <div class="lk-stage" id="lkStage"><iframe id="lkIf" title="Náhled webu" src="about:blank"></iframe></div>
+    </div>
+  </div>
+</div>
 
 <div id="viewAdv" class="view"><div class="panel">
   <div class="card">
@@ -713,14 +787,14 @@ $('#newName').addEventListener('keydown',e=>{if(e.key==='Enter')$('#newBtn').cli
 function showTab(name){
   document.querySelectorAll('nav.tabs button').forEach(x=>x.classList.toggle('on',x.dataset.tab===name));
   document.querySelectorAll('.view').forEach(v=>v.classList.toggle('on',v.id==='view'+name));
-  if(name==='Site')loadSite(); if(name==='Adv')loadAdv(); if(name==='Publish')loadStatus();
+  if(name==='Site')loadSite(); if(name==='Look')loadLook(); if(name==='Adv')loadAdv(); if(name==='Publish')loadStatus();
   try{history.replaceState(null,'','#'+name);}catch(e){}
 }
 document.querySelectorAll('nav.tabs button').forEach(b=>b.onclick=()=>showTab(b.dataset.tab));
 
 /* ---------- texty webu ---------- */
 const SITE_FIELDS=[['name','Jméno / značka'],['kicker','Řádek nad názvem'],['est','Rok založení (vpravo)'],['tagline','Podtitul úvodu'],
-  ['about','About — věta'],['based','Působiště'],['shoots','Typy focení'],['since','Od roku'],['footer','Patička']];
+  ['about','About — věta'],['based','Působiště'],['shoots','Typy focení'],['gear','Foťáky (oddělené tečkou)'],['since','Od roku'],['footer','Patička']];
 let SITE={contacts:[]};
 function contactRow(c,i){
   return '<div class="crow">'+
@@ -804,7 +878,131 @@ $('#pubBtn').onclick=async()=>{
 };
 
 reload();
-const h0=(location.hash||'').slice(1); if(['Site','Adv','Publish'].includes(h0))showTab(h0);
+
+/* ===== VZHLED: efekty s živým náhledem ===== */
+const LK={fx:null,saved:null,schema:null,defaults:null,presets:null,gear:'',savedGear:'',dev:'desktop',loaded:false,raf:0};
+const lkClone=o=>JSON.parse(JSON.stringify(o));
+const LK_NAMES={
+  mode:{wave:'Vlna',lift:'Zdvih',repel:'Odpuzení'},
+  style:{system:'Systémový',dot:'Tečka',ring:'Kruh',cross:'Mířidlo',finder:'Hledáček',blend:'Inverzní',label:'Popisek'},
+  kind:{none:'Nic',marks:'℗ značky',crosses:'Křížky',gear:'Foťáky',frames:'AF rámečky',dust:'Prach',mix:'Mix'},
+  tone:{dark:'Tmavé',light:'Světlé'}
+};
+const LK_GLYPH={system:'↖',dot:'●',ring:'◯',cross:'┼',finder:'⌜⌟',blend:'◐',label:'Aa',none:'∅',marks:'℗',crosses:'+',gear:'📷',frames:'⌜⌟',dust:'∴',mix:'✦'};
+const LK_UI=[
+ {sec:'text',ico:'〰',title:'Vlna ve velkých textech',note:'Velké nadpisy se vlní kolem myši nebo prstu. Při scrollování se rozvlní samy.',master:'on',rows:[
+   {k:'mode',t:'seg',label:'Styl pohybu'},
+   {k:'strength',t:'range',label:'Síla'},{k:'radius',t:'range',label:'Dosah'},{k:'tail',t:'range',label:'Doznívání'},{k:'scroll',t:'range',label:'Vlnění při scrollu'},
+   {k:'outline',t:'sw',label:'Písmena pod kurzorem se změní na obrys'},
+   {k:'titles',t:'sw',label:'Hlavní nadpisy (úvod, About, Contact)'},{k:'work',t:'sw',label:'Názvy shootů ve WORK'}]},
+ {sec:'cursor',ico:'⌖',title:'Kurzor',note:'Vlastní kurzor jen pro myš. Na telefonu se nezobrazuje.',rows:[
+   {k:'style',t:'seg',big:1,label:''},{k:'size',t:'range',label:'Velikost'},{k:'lag',t:'range',label:'Plynulost (setrvačnost)'}]},
+ {sec:'glass',ico:'◫',title:'Mražené sklo',note:'Horní lišta a panely jako průhledné sklo s rozmazáním.',master:'on',rows:[
+   {k:'tone',t:'seg',label:'Odstín skla'},{k:'blur',t:'range',label:'Rozmazání'},{k:'tint',t:'range',label:'Sytost odstínu'},{k:'saturate',t:'range',label:'Sytost barev pod sklem'},
+   {k:'hud',t:'sw',label:'Horní lišta'},{k:'panels',t:'sw',label:'Výsuvný panel a lightbox'}]},
+ {sec:'float',ico:'✦',title:'Co poletuje po webu',note:'Pomalu plují, scroll je rozfouká podle hloubky a před kurzorem couvají. Štítky foťáků berou text z pole Foťáky níž.',rows:[
+   {k:'kind',t:'seg',big:1,label:''},{k:'amount',t:'range',label:'Kolik'},{k:'speed',t:'range',label:'Rychlost'},{k:'scroll',t:'range',label:'Reakce na scroll'},{k:'react',t:'sw',label:'Couvají před kurzorem'}]},
+ {sec:'grain',ico:'▒',title:'Filmové zrno',note:'Jemný šum přes celou stránku.',rows:[{k:'amount',t:'range',label:'Množství'},{k:'move',t:'sw',label:'Zrno se hýbe'}]},
+ {sec:'magnet',ico:'⊙',title:'Magnetická tlačítka',note:'Odkazy a tlačítka se přitáhnou ke kurzoru, když se přiblížíš.',master:'on',rows:[{k:'strength',t:'range',label:'Síla přitahování'}]}
+];
+function lkEl(tag,cls,html){const e=document.createElement(tag);if(cls)e.className=cls;if(html!=null)e.innerHTML=html;return e;}
+function lkGearList(){return LK.gear.split(/[·•|/,;]/).map(s=>s.trim().toUpperCase()).filter(Boolean).slice(0,8);}
+function lkDirty(){return JSON.stringify(LK.fx)!==JSON.stringify(LK.saved)||LK.gear!==LK.savedGear;}
+function lkPush(){
+  if(LK.raf)return; LK.raf=requestAnimationFrame(()=>{LK.raf=0;
+    const f=$('#lkIf'); try{f.contentWindow.postMessage({type:'javy-fx',fx:LK.fx,gear:lkGearList()},location.origin);}catch(e){}
+    const d=lkDirty(); const p=$('#lkPill'); if(p){p.textContent=d?'Neuložené změny':'Uloženo';p.style.color=d?'var(--warn)':'var(--ok)';} const b=$('#lkSave'); if(b)b.disabled=!d;
+  });
+}
+function lkRange(sec,k,label){
+  const sp=LK.schema[sec][k], row=lkEl('div','lk-row'), id='lk_'+sec+'_'+k;
+  const lb=lkEl('label',null,label); lb.htmlFor=id;
+  const out=lkEl('output',null,String(LK.fx[sec][k]));
+  const inp=lkEl('input'); inp.type='range'; inp.id=id; inp.min=sp.min; inp.max=sp.max; inp.step=1; inp.value=LK.fx[sec][k];
+  inp.oninput=()=>{LK.fx[sec][k]=+inp.value; out.textContent=inp.value; lkPush();};
+  row.append(lb,out,inp); return row;
+}
+function lkSwitch(sec,k,label){
+  const row=lkEl('div','lk-row'); const lb=lkEl('label',null,label);
+  const sw=lkEl('button','lk-sw'+(LK.fx[sec][k]?' on':'')); sw.type='button'; sw.setAttribute('role','switch'); sw.setAttribute('aria-checked',String(!!LK.fx[sec][k]));
+  sw.onclick=()=>{LK.fx[sec][k]=!LK.fx[sec][k]; sw.classList.toggle('on',LK.fx[sec][k]); sw.setAttribute('aria-checked',String(LK.fx[sec][k])); if(k==='on')sw.closest('.lk-card').classList.toggle('off',!LK.fx[sec][k]); lkPush();};
+  lb.onclick=()=>sw.click(); lb.style.cursor='pointer';
+  row.append(lb,sw); return row;
+}
+function lkSeg(sec,k,big){
+  const sp=LK.schema[sec][k], row=lkEl('div','lk-row'); const seg=lkEl('div','lk-seg'+(big?' big':''));
+  sp.values.forEach(v=>{const b=lkEl('button',LK.fx[sec][k]===v?'on':'',(big?'<i>'+(LK_GLYPH[v]||'')+'</i>':'')+esc(LK_NAMES[k][v]||v)); b.type='button';
+    b.onclick=()=>{LK.fx[sec][k]=v; seg.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b)); lkPush();}; seg.appendChild(b);});
+  row.appendChild(seg); return row;
+}
+function renderLook(){
+  const box=$('#lkCtl'); box.innerHTML='';
+  LK_UI.forEach(c=>{
+    const card=lkEl('div','lk-card'+(c.master&&!LK.fx[c.sec][c.master]?' off':''));
+    const head=lkEl('div','lk-head','<div class="lk-ico">'+c.ico+'</div><h3>'+esc(c.title)+'</h3>');
+    if(c.master){const sw=lkEl('button','lk-sw'+(LK.fx[c.sec][c.master]?' on':'')); sw.type='button'; sw.setAttribute('role','switch'); sw.title='Zapnout / vypnout';
+      sw.onclick=()=>{LK.fx[c.sec][c.master]=!LK.fx[c.sec][c.master]; sw.classList.toggle('on',LK.fx[c.sec][c.master]); card.classList.toggle('off',!LK.fx[c.sec][c.master]); lkPush();}; head.appendChild(sw);}
+    card.append(head,lkEl('p','lk-note',esc(c.note)));
+    const rows=lkEl('div','lk-rows');
+    c.rows.forEach(r=>{rows.appendChild(r.t==='range'?lkRange(c.sec,r.k,r.label):r.t==='sw'?lkSwitch(c.sec,r.k,r.label):lkSeg(c.sec,r.k,r.big));});
+    card.appendChild(rows); box.appendChild(card);
+  });
+  // foťáky
+  const g=lkEl('div','lk-card'); g.append(lkEl('div','lk-head','<div class="lk-ico">📷</div><h3>Foťáky</h3>'),lkEl('p','lk-note','Objeví se v About na webu a jako štítky mezi poletujícími věcmi. Odděl je tečkou.'));
+  const gi=lkEl('input','txt'); gi.value=LK.gear; gi.placeholder='SONY A7 IV · LEICA M3 · FUJIFILM X-T20'; gi.style.width='100%'; gi.style.marginBottom='12px';
+  gi.oninput=()=>{LK.gear=gi.value; lkPush();}; g.appendChild(gi); box.appendChild(g);
+  // uložení
+  const bar=lkEl('div','lk-save','<span class="pill" id="lkPill">Uloženo</span><span class="spacer"></span><button class="primary" id="lkSave" disabled>Uložit vzhled</button>');
+  box.appendChild(bar);
+  $('#lkSave').onclick=lkSave;
+  lkPush();
+}
+function lkPresets(){
+  const box=$('#lkPresets'); box.innerHTML='';
+  Object.entries(LK.presets).forEach(([id,p])=>{
+    const b=lkEl('button','lk-preset','<b>'+esc(p.label)+'</b><span>'+esc(p.note)+'</span>'); b.type='button';
+    b.onclick=()=>{const fx=lkClone(LK.defaults); Object.keys(p.fx).forEach(sec=>Object.assign(fx[sec],p.fx[sec])); LK.fx=fx; renderLook();};
+    box.appendChild(b);
+  });
+}
+function lkRandom(){
+  const fx=lkClone(LK.defaults), pick=a=>a[Math.floor(Math.random()*a.length)];
+  Object.keys(LK.schema).forEach(sec=>Object.entries(LK.schema[sec]).forEach(([k,sp])=>{
+    if(sp.type==='bool')fx[sec][k]=Math.random()<.55;
+    else if(sp.type==='enum')fx[sec][k]=pick(sp.values);
+    else{const span=sp.max-sp.min; fx[sec][k]=Math.round(sp.min+span*(.2+Math.random()*.6));}
+  }));
+  fx.text.on=true; fx.text.titles=true; fx.text.work=true; fx.glass.on=Math.random()<.35; fx.magnet.on=Math.random()<.4; fx.float.amount=6+Math.round(Math.random()*18);
+  fx.grain.amount=Math.random()<.5?0:Math.round(10+Math.random()*35);
+  LK.fx=fx; renderLook();
+}
+async function lkSave(){
+  const d=await post('/api/fx',{fx:LK.fx,gear:LK.gear});
+  if(d&&d.ok){LK.saved=lkClone(LK.fx); LK.savedGear=LK.gear; toast('Vzhled uložený. Na internet se dostane přes Publikovat.','ok'); lkPush();}
+}
+function fitPrev(){
+  const st=$('#lkStage'), f=$('#lkIf'); if(!st||!st.clientWidth)return;
+  const W=st.clientWidth, H=st.clientHeight, phone=LK.dev==='phone';
+  const iw=phone?390:1440, sc=phone?Math.min(1,(H-28)/844,(W-28)/390):W/1440, ih=phone?844:Math.round(H/sc);
+  f.style.width=iw+'px'; f.style.height=ih+'px'; f.style.transform='scale('+sc+')';
+  f.style.left=Math.round((W-iw*sc)/2)+'px'; f.style.top=phone?Math.round((H-ih*sc)/2)+'px':'0'; f.style.borderRadius=phone?'30px':'0';
+}
+async function loadLook(){
+  if(LK.loaded){fitPrev();return;}
+  const d=await api('/api/fx'); if(!d||!d.fx){toast((d&&d.log)||'Nepodařilo se načíst vzhled.','bad');return;}
+  LK.fx=lkClone(d.fx); LK.saved=lkClone(d.fx); LK.schema=d.schema; LK.defaults=d.defaults; LK.presets=d.presets; LK.gear=d.gear||''; LK.savedGear=LK.gear; LK.loaded=true;
+  lkPresets(); renderLook();
+  $('#lkIf').src='/index.html?fxp=1&t='+Date.now(); fitPrev();
+}
+$('#lkIf').addEventListener('load',()=>{fitPrev();lkPush();});
+window.addEventListener('message',e=>{if(e.origin===location.origin&&e.data&&e.data.type==='javy-fx-ready')lkPush();});
+window.addEventListener('resize',fitPrev);
+$('#lkDev').onclick=e=>{const b=e.target.closest('button[data-d]'); if(!b)return; LK.dev=b.dataset.d; $('#lkDev').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b)); fitPrev();};
+$('#lkRandom').onclick=()=>{if(LK.loaded)lkRandom();};
+$('#lkRevert').onclick=()=>{if(!LK.loaded)return; LK.fx=lkClone(LK.saved); LK.gear=LK.savedGear; renderLook();};
+$('#lkReload').onclick=()=>{$('#lkIf').src='/index.html?fxp=1&t='+Date.now();};
+
+const h0=(location.hash||'').slice(1); if(['Site','Look','Adv','Publish'].includes(h0))showTab(h0);
 setInterval(()=>{fetch('/api/ping',{headers:HDR}).catch(()=>{});},5000);   // hlásí serveru, že je stránka otevřená
 $('#quitBtn').onclick=async()=>{
   await fetch('/api/quit',{method:'POST',headers:HDR}).catch(()=>{});
@@ -859,6 +1057,9 @@ class Handler(SimpleHTTPRequestHandler):
         if path == "/api/site":
             self._json({"site": load_site()})
             return
+        if path == "/api/fx":
+            self._json(fx_state())
+            return
         if path == "/api/arc":
             self._json(arc_state())
             return
@@ -902,6 +1103,11 @@ class Handler(SimpleHTTPRequestHandler):
             if path == "/api/arc":
                 act_arc(data.get("cfg"), data.get("url"))
                 self._json({"ok": True, "log": "ARC nastaveno."})
+                return
+            if path == "/api/fx":
+                act_fx(data.get("fx", {}), data.get("gear"))
+                ok, log = rebuild()
+                self._json({"ok": ok, "log": "Vzhled uložený." if ok else log})
                 return
             if path == "/api/site":
                 save_site(data.get("site", {}))

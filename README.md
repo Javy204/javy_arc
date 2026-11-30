@@ -65,3 +65,11 @@ site.json            texty a kontakty webu (edituje se v UI)
   pro všechny návštěvníky se musí přepsat výchozí hodnoty v `lab/fotomat.js` (`LOOKS`/`PARAMS`).
 - **Beta menu (verze WORKu):** 3× klik na „JAVY" v záhlaví.
 - **Brána do archivu:** napsat `arc` na klávesnici nebo 3× kliknout na ℗.
+
+## Vizuální efekty (záložka **Vzhled** v administraci)
+
+Vlna ve velkých nadpisech (reaguje na myš, prst i scroll), vlastní kurzory (tečka, kruh, mířidlo, hledáček, inverzní, popisek), mražené sklo, poletující věci (℗, křížky, štítky foťáků, AF rámečky, prach), filmové zrno a magnetická tlačítka. Vlevo se to nastavuje, vpravo je živý náhled skutečného webu (Počítač / Telefon). Rychlé styly nahoře (Klid, Kinetic, Sklo, Komora), tlačítko „Překvap mě" zkusí náhodnou kombinaci. Po **Uložit vzhled** a **Publikovat** je to na webu.
+
+- Nastavení je v `site.json` (klíč `fx`), build ho vypeče do `fx.js`; rozsahy a výchozí hodnoty jsou v `fxconf.py` (jediné místo, kde se přidává nový efekt).
+- Foťáky (`gear` v `site.json`) se zobrazí v About a jako štítky mezi poletujícími věcmi. Upravují se v záložce Vzhled nebo Texty webu.
+- Efekty se samy vypnou u lidí, kteří mají v systému „omezit pohyb". Na telefonu se nezobrazuje vlastní kurzor.

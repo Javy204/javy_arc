@@ -8,7 +8,7 @@
    ============================================================ */
 (() => {
   "use strict";
-  const BAKED = /*site:fx*/{"cursor":{"lag":28,"size":32,"style":"dot"},"float":{"amount":22,"kind":"dust","react":true,"scroll":60,"speed":13},"glass":{"blur":8,"hud":true,"on":true,"panels":true,"saturate":152,"tint":27,"tone":"light"},"grain":{"amount":53,"move":true},"magnet":{"on":true,"strength":34},"snow":{"amount":45,"floor":true,"gust":35,"on":true,"photos":true,"pile":60,"play":true,"react":65,"season":"winter","size":50,"text":true,"tone":"white","ui":true,"wind":12},"text":{"mode":"wave","on":true,"outline":false,"radius":11,"scroll":11,"strength":14,"tail":100,"titles":true,"work":true}}/*/site:fx*/;
+  const BAKED = /*site:fx*/{"cursor":{"lag":28,"size":32,"style":"dot"},"float":{"amount":22,"kind":"dust","react":true,"scroll":60,"speed":13},"glass":{"blur":8,"hud":true,"on":true,"panels":true,"saturate":152,"tint":27,"tone":"light"},"grain":{"amount":53,"move":true},"magnet":{"on":true,"strength":14},"snow":{"amount":45,"floor":true,"gust":35,"on":true,"photos":true,"pile":60,"play":true,"react":65,"season":"winter","size":50,"text":true,"tone":"white","ui":true,"wind":12},"text":{"mode":"repel","on":true,"outline":false,"radius":11,"scroll":11,"strength":5,"tail":100,"titles":true,"work":true}}/*/site:fx*/;
   const GEAR = /*site:gear*/["SONY A7 IV","LEICA M3","FUJIFILM X-T20"]/*/site:gear*/;
   const html = document.documentElement;
   const preview = /[?&]fxp=1/.test(location.search);

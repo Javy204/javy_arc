@@ -34,8 +34,8 @@
   "fx": {
     "text": {
       "on": true,
-      "mode": "wave",
-      "strength": 14,
+      "mode": "repel",
+      "strength": 5,
       "radius": 11,
       "tail": 100,
       "scroll": 11,
@@ -70,7 +70,23 @@
     },
     "magnet": {
       "on": true,
-      "strength": 34
+      "strength": 14
+    },
+    "snow": {
+      "on": true,
+      "season": "winter",
+      "amount": 45,
+      "size": 50,
+      "wind": 12,
+      "gust": 35,
+      "pile": 60,
+      "react": 65,
+      "tone": "white",
+      "floor": true,
+      "text": true,
+      "photos": true,
+      "ui": true,
+      "play": true
     }
   }
 }

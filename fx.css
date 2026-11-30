@@ -3,6 +3,9 @@
    Zapíná se třídami na <html>, které nastavuje fx.js podle nastavení z administrace.
    ============================================================ */
 
+/* iOS sám nezvětšuje text (jinak by se písmena posunula proti spočítaným vrškům, na které se sype sníh) */
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+
 /* ---- písmena nadpisů: jen posun přes top/left, takže se kerning nemění ---- */
 .fxc { position: relative; }
 .fxb { display: inline-block; width: 0; height: 0; overflow: hidden; }

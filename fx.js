@@ -85,8 +85,8 @@
     const waveOn = () => !!(on("text") && FX.text.on) && !reduce;
     const SEL = () => {
       const parts = [];
-      if (waveOn()) { if (FX.text.titles) parts.push(".fit"); if (FX.text.work) parts.push(".wi"); }
-      if (snowOn() && FX.snow.text) parts.push(".fit", ".wi");          // sníh se usazuje na písmenech
+      if (waveOn()) { if (FX.text.titles) parts.push(".fit"); if (FX.text.work) parts.push(".wi", ".wh-name-i"); }
+      if (snowOn() && FX.snow.text) parts.push(".fit", ".wi", ".wh-name-i");          // sníh se usazuje na písmenech
       return [...new Set(parts)].join(",");
     };
 
@@ -377,37 +377,54 @@
   /* ============================================================
      7) SNÍH — padá, usazuje se na dně, písmenech, fotkách a panelech; dá se s ním hrát
         Vločky jsou částice s hloubkou, větrem a poryvy. Usazený sníh není tisíc částic, ale
-        výšková mapa po sloupcích na každé „římse“ (sesouvá se podle sklonu, přepadává přes
-        okraje). Římsy se každý snímek čtou z DOM, takže sníh jede se scrollem a s vlnou písmen.
+        výšková mapa po sloupcích na každé „římse“: celková výška = základ (tvar podkladu) + sníh.
+        Podklad písmene se bere ze SKUTEČNÉHO obrysu znaku (vykreslí se na plátno a spočítá se
+        horní okraj po sloupcích), takže sníh sedí na koruně O, v rozsedlině V i na špičce A
+        a na příkrých stranách se neudrží (sesouvá se podle sklonu, přepadává přes okraje).
+        Římsy se každý snímek čtou z DOM → sníh jede se scrollem i s vlnou písmen.
         Myš / prst vločky odfoukne, držení tlačítka hromádky shrabuje, klik vyvolá závan.
      ============================================================ */
   const snow = (() => {
     let cv = null, ctx = null, W = 0, H = 0, dpr = 1, flakes = [], surfaces = [], sprite = null, spriteTone = "";
-    let last = 0, frame = 0, rr = 0, pvx = 0, pvy = 0, lpx = -9999, lpy = -9999, gust = 0, target = 0, acc = 0, stormUntil = 0, gen = 0;
+    let last = 0, frame = 0, pvx = 0, pvy = 0, lpx = -9999, lpy = -9999, gust = 0, target = 0, stormUntil = 0, gen = 0;
+    const landed = {};
     const piles = new WeakMap(), floorPile = { p: null };
-    const mctx = document.createElement("canvas").getContext("2d");
-    const metric = new Map();
-    // vodorovné „římsy“ vrchu písmen: [od, do] jako podíl šířky znaku (ploché vršky T E F Z I, kmeny H U V N M …)
-    const TOP = {
-      A: [[.36, .64]], B: [[0, .78]], C: [[.22, .82]], D: [[0, .68]], E: [[0, .94]], F: [[0, .94]], G: [[.2, .82]], H: [[0, .27], [.73, 1]],
-      I: [[0, 1]], J: [[.45, 1]], K: [[0, .26], [.72, 1]], L: [[0, .28]], M: [[0, .22], [.78, 1]], N: [[0, .22], [.78, 1]], O: [[.26, .74]],
-      P: [[0, .8]], Q: [[.26, .74]], R: [[0, .8]], S: [[.2, .84]], T: [[0, 1]], U: [[0, .26], [.74, 1]], V: [[0, .24], [.76, 1]],
-      W: [[0, .18], [.82, 1]], X: [[0, .22], [.78, 1]], Y: [[0, .24], [.76, 1]], Z: [[0, 1]],
-      0: [[.26, .74]], 1: [[.2, .5]], 2: [[.2, .8]], 3: [[.15, .8]], 4: [[.55, .8]], 5: [[0, .9]], 6: [[.25, .75]], 7: [[0, 1]], 8: [[.26, .74]], 9: [[.25, .75]],
-    };
+    const gcache = new Map();
+    const gcv = document.createElement("canvas"), gctx = gcv.getContext("2d", { willReadFrequently: true });
     const UI_SEL = ".info-block, .contact-list li, .fm-reveal, .ss, .specs, .fm-bar, .skins";
-    const PHOTO_SEL = ".frame, .gtile, .ix-tile, .ix-sub, .wf-ph, .wf-hero";
-    const clampN = clamp;
+    const PHOTO_SEL = ".frame, .gtile, .ix-tile, .ix-sub, .wf-ph, .wf-hero, .wh-frame";
     const rnd = (a, b) => a + Math.random() * (b - a);
 
     function active() { return !!cv; }
 
-    /* ---- římsa s výškovou mapou ---- */
-    function mkPile(w, cap, cw) {
-      const n = Math.max(3, Math.round(w / cw));
-      return { n, cw: w / n, w, cap, h: new Float32Array(n), total: 0, g: gen };
+    /* ---- obrys znaku: horní okraj po sloupcích (v násobcích velikosti písma) ---- */
+    function glyph(family, weight, ch) {
+      const key = weight + "|" + family + "|" + ch;
+      let g = gcache.get(key); if (g) return g;
+      const S = 128, padL = 40, bl = Math.round(S * 1.1), cw = Math.round(S * 1.9), chh = Math.round(S * 1.5);
+      gcv.width = cw; gcv.height = chh;
+      gctx.clearRect(0, 0, cw, chh); gctx.font = `${weight} ${S}px ${family}`; gctx.textBaseline = "alphabetic"; gctx.fillStyle = "#000";
+      gctx.fillText(ch, padL, bl);
+      const d = gctx.getImageData(0, 0, cw, chh).data, tops = [];
+      let l = -1, r = -1;
+      for (let x = 0; x < cw; x++) {
+        let y = -1;
+        for (let yy = 0; yy < chh; yy++) if (d[(yy * cw + x) * 4 + 3] > 110) { y = yy; break; }
+        tops.push(y < 0 ? -1 : (bl - y) / S);
+        if (y >= 0) { if (l < 0) l = x; r = x; }
+      }
+      g = l < 0 ? { empty: true } : { u0: (l - padL) / S, uw: (r - l + 1) / S, tops: Float32Array.from(tops.slice(l, r + 1)), n: r - l + 1 };
+      gcache.set(key, g); return g;
     }
-    function fit(p, w, cap) {                       // šířka se změnila (resize) → převzorkovat
+
+    /* ---- římsa s výškovou mapou ---- */
+    // base[i] = výška podkladu nad referenční linkou (px), ok[i] = je tu vůbec podklad
+    function mkPile(w, cap, cw, base, ok) {
+      const n = base ? base.length : Math.max(3, Math.round(w / cw));
+      const bm = base ? Math.max(0, ...Array.from(base).filter((v, i) => ok[i])) : 0;
+      return { n, cw: w / n, w, cap, h: new Float32Array(n), b: base || new Float32Array(n), ok: ok || new Uint8Array(n).fill(1), bmax: base ? Math.max(0, bm) : 0, g: gen, sig: "" };
+    }
+    function fitFlat(p, w, cap) {
       p.cap = cap;
       if (p.g !== gen) { p.h.fill(0); p.g = gen; }
       if (Math.abs(p.w - w) < 1.5) return p;
@@ -415,32 +432,39 @@
       for (let i = 0; i < q.n; i++) q.h[i] = p.h[Math.min(p.n - 1, Math.floor(i * k))];
       return q;
     }
-    function heightAt(p, rel) { return p.h[clampN(Math.floor(rel / p.cw), 0, p.n - 1)]; }
+    const topOf = (p, i) => p.b[i] + p.h[i];
     function relax(p, from, shed) {
       const h = p.h, n = p.n, maxd = p.cw * 0.85;
       for (let pass = 0; pass < 6; pass++) {
         let moved = false;
         for (let i = Math.max(0, from - 4); i < Math.min(n, from + 5); i++) {
+          if (!p.ok[i]) { h[i] = 0; continue; }
+          if (h[i] > 0 && h[i] < 1.2) {                    // tenký povlak na příkrém podkladu se neudrží
+            const sl = Math.max(i > 0 && p.ok[i - 1] ? Math.abs(p.b[i] - p.b[i - 1]) : 0, i < n - 1 && p.ok[i + 1] ? Math.abs(p.b[i] - p.b[i + 1]) : 0);
+            if (sl > maxd * 1.15) { const j = (i > 0 && p.ok[i - 1] && (i >= n - 1 || !p.ok[i + 1] || p.b[i - 1] < p.b[i + 1])) ? i - 1 : (i < n - 1 && p.ok[i + 1] ? i + 1 : -1); if (j >= 0) { h[j] += h[i]; } h[i] = 0; moved = true; continue; }
+          }
           for (const d of [-1, 1]) {
             const j = i + d;
-            if (j < 0 || j >= n) {                  // okraj římsy: přebytek přepadne dolů
-              if (h[i] > maxd * 1.4 && shed) { const ex = (h[i] - maxd) * 0.5; h[i] -= ex; shed(i, d, ex); moved = true; }
+            if (j < 0 || j >= n || !p.ok[j]) {          // okraj podkladu: přebytek přepadne dolů
+              if (h[i] > 0.6 && shed) { const ex = h[i] * 0.35; h[i] -= ex; shed(i, d, ex); moved = true; }
               continue;
             }
-            const diff = h[i] - h[j];
-            if (diff > maxd) { const m = (diff - maxd) * 0.5; h[i] -= m; h[j] += m; moved = true; }
+            const diff = topOf(p, i) - topOf(p, j);
+            if (diff > maxd && h[i] > 0) { const m = Math.min(h[i], (diff - maxd) * 0.5); h[i] -= m; h[j] += m; moved = true; }
           }
-          if (h[i] > p.cap) { const ex = h[i] - p.cap; h[i] = p.cap; const j = i + (i > n / 2 ? -1 : 1); if (j >= 0 && j < n) h[j] += ex * 0.5; }
+          if (h[i] > p.cap) { const ex = h[i] - p.cap; h[i] = p.cap; const j = i + (i > n / 2 ? -1 : 1); if (j >= 0 && j < n && p.ok[j]) h[j] += ex * 0.5; }
         }
         if (!moved) break;
       }
     }
     function addSnow(sf, x, vol) {
-      const p = sf.pile, i = clampN(Math.floor((x - sf.x0) / p.cw), 0, p.n - 1), h = p.h;
+      const p = sf.pile, i = clamp(Math.floor((x - sf.x0) / p.cw), 0, p.n - 1), h = p.h;
+      if (!p.ok[i]) return;
       const dh = vol / p.cw;
-      h[i] += dh * 0.5; if (i > 0) h[i - 1] += dh * 0.25; if (i < p.n - 1) h[i + 1] += dh * 0.25;
-      relax(p, i, (ci, dir, ex) => spawn(sf.x0 + (dir < 0 ? 0 : p.w), sf.y - h[ci], dir * rnd(20, 60), rnd(-10, 25), 0.6));
-      for (let k = Math.max(1, i - 3); k < Math.min(p.n - 1, i + 4); k++) h[k] = h[k] * 0.7 + (h[k - 1] + h[k + 1]) * 0.15;   // jemné vyhlazení: sníh není ostré
+      h[i] += dh * 0.5;
+      if (i > 0 && p.ok[i - 1]) h[i - 1] += dh * 0.25; if (i < p.n - 1 && p.ok[i + 1]) h[i + 1] += dh * 0.25;
+      relax(p, i, (ci, dir, ex) => spawn(sf.x0 + (ci + 0.5) * p.cw + dir * p.cw, sf.refY - topOf(p, ci), dir * rnd(14, 46), rnd(-6, 20), 0.6));
+      for (let k = Math.max(1, i - 3); k < Math.min(p.n - 1, i + 4); k++) if (p.ok[k] && p.ok[k - 1] && p.ok[k + 1]) h[k] = h[k] * 0.7 + (h[k - 1] + h[k + 1]) * 0.15;   // jemné vyhlazení
     }
 
     /* ---- vločky ---- */
@@ -456,7 +480,7 @@
       const tone = FX.snow.tone; if (sprite && spriteTone === tone) return; spriteTone = tone;
       const c = document.createElement("canvas"); c.width = c.height = 48; const g = c.getContext("2d");
       const col = tone === "ink" ? "12,11,9" : tone === "ice" ? "214,232,252" : "255,255,255";
-      if (tone !== "ink") {                                // jemný tmavý stín kolem, ať je vločka vidět i na světlém papíru
+      if (tone !== "ink") {
         const halo = g.createRadialGradient(24, 24, 6, 24, 24, 23);
         halo.addColorStop(0, "rgba(40,55,80,.20)"); halo.addColorStop(1, "rgba(40,55,80,0)");
         g.fillStyle = halo; g.beginPath(); g.arc(24, 24, 23, 0, 6.2832); g.fill();
@@ -468,46 +492,58 @@
     }
 
     /* ---- římsy z DOM ---- */
-    function inkAscent(group, ch) {
-      const key = group.font + "|" + ch;
-      let a = metric.get(key);
-      if (a === undefined) { mctx.font = group.font; a = mctx.measureText(ch).actualBoundingBoxAscent || group.fs * 0.72; metric.set(key, a); }
-      return a;
+    function glyphPile(wp, L, gl, fs, sx, sy, cap) {
+      const sig = fs.toFixed(1) + "|" + sx.toFixed(3) + "|" + sy.toFixed(3);
+      let p = wp.get(L.i);
+      const wpx = gl.uw * fs * sx;
+      if (p && p.sig === sig && p.g === gen) { p.cap = cap; return p; }
+      const n = Math.max(3, Math.round(wpx / 4)), base = new Float32Array(n), ok = new Uint8Array(n);
+      for (let i = 0; i < n; i++) {
+        const a = Math.floor(i * gl.n / n), z = Math.max(a + 1, Math.floor((i + 1) * gl.n / n));
+        let m = -1; for (let k = a; k < z && k < gl.n; k++) if (gl.tops[k] > m) m = gl.tops[k];
+        if (m >= 0) { base[i] = m * fs * sy; ok[i] = 1; }
+      }
+      // příkré sloupce (nad ~45°) sníh neudrží: nejsou „podklad“, sníh se odsune na plošší místa
+      const steep = new Uint8Array(n);
+      for (let i = 0; i < n; i++) {
+        const sl = Math.max(i > 0 && ok[i - 1] ? Math.abs(base[i] - base[i - 1]) : 0, i < n - 1 && ok[i + 1] ? Math.abs(base[i] - base[i + 1]) : 0);
+        if (sl > 4.2) steep[i] = 1;
+      }
+      for (let i = 0; i < n; i++) if (steep[i]) ok[i] = 0;
+      const q = mkPile(wpx, cap, 4, base, ok); q.sig = sig;
+      if (p && p.g === gen && p.n) for (let i = 0; i < q.n; i++) q.h[i] = q.ok[i] ? p.h[Math.min(p.n - 1, Math.floor(i * p.n / q.n))] : 0;   // převzít sníh po změně velikosti
+      wp.set(L.i, q); return q;
     }
-    function collect() {
+    function collect(now) {
       surfaces = [];
+      const tick = Math.floor(now / 160);                // viditelnost se ověřuje podle času, ne podle snímků (stejné i na pomalém zařízení)
       const sn = FX.snow, pk = sn.pile / 60;
-      const vis = (el, x, y) => { const h = document.elementFromPoint(x, y); return !!(h && (h === el || el.contains(h) || h.contains(el) && h !== document.body && h !== html)); };
+      const vis = (el, x, y) => { const h = document.elementFromPoint(x, y); return !!(h && (h === el || el.contains(h) || (h.contains(el) && h !== document.body && h !== html))); };
       if (sn.floor) {
         const cap = 8 + sn.pile * 0.62;
-        floorPile.p = floorPile.p ? fit(floorPile.p, W, cap) : mkPile(W, cap, 5);
-        surfaces.push({ pile: floorPile.p, x0: 0, x1: W, y: H, fixed: true, kind: "floor" });
+        floorPile.p = floorPile.p ? fitFlat(floorPile.p, W, cap) : mkPile(W, cap, 5);
+        surfaces.push({ pile: floorPile.p, x0: 0, x1: W, refY: H, kind: "floor" });
       }
       if (sn.text) {
         for (const [el, arr] of text.groups()) {
           if (!arr.length || !arr.probe) continue;
           const er = el.getBoundingClientRect();
           if (er.bottom < -50 || er.top > H + 50 || er.width < 4) continue;
-          const cs = arr[0];
-          if (!cs.font) { const c = getComputedStyle(el); cs.font = `${c.fontWeight} ${cs.fs}px ${c.fontFamily}`; arr.font = cs.font; arr.fs = cs.fs; }
-          const group = { font: cs.font, fs: cs.fs };
-          const sy = el.offsetHeight ? er.height / el.offsetHeight : 1;
-          const base = arr.probe.getBoundingClientRect().bottom;
-          if (frame % 12 === 0 || el.__fxVis === undefined) el.__fxVis = vis(el, er.left + er.width / 2, Math.min(H - 2, Math.max(2, er.top + er.height / 2)));
+          if (el.__fxVT !== tick) { el.__fxVT = tick; el.__fxVis = vis(el, er.left + er.width / 2, Math.min(H - 2, Math.max(2, er.top + er.height / 2))); }
           if (!el.__fxVis) continue;
+          const cs = getComputedStyle(el), fs = arr[0].fs;
+          const sy = el.offsetHeight ? er.height / el.offsetHeight : 1, sx = el.offsetWidth ? er.width / el.offsetWidth : 1;
+          const base = arr.probe.getBoundingClientRect().bottom;
           let wp = piles.get(el); if (!wp) { wp = new Map(); piles.set(el, wp); }
           for (const L of arr) {
-            const ch = (L.sp.textContent || "").toUpperCase(), prof = TOP[ch]; if (!prof) continue;
+            const ch = (L.sp.textContent || "").toUpperCase(); if (ch.length !== 1 || ch === " ") continue;
             const r = L.sp.getBoundingClientRect(); if (r.right < 0 || r.left > W) continue;
-            const y = base + L.oy - inkAscent(group, ch) * sy;
-            if (y < -20 || y > H + 20) continue;
-            const cap = clampN(L.fs * 0.055 * pk, 3, 46);
-            prof.forEach((seg, k) => {
-              const x0 = r.left + r.width * seg[0], x1 = r.left + r.width * seg[1], w = x1 - x0; if (w < 6) return;
-              const key = L.i + ":" + k; let p = wp.get(key);
-              p = p ? fit(p, w, cap) : mkPile(w, cap, 4); wp.set(key, p);
-              surfaces.push({ pile: p, x0, x1, y, kind: "text" });
-            });
+            const gl = glyph(cs.fontFamily, cs.fontWeight, ch); if (gl.empty) continue;
+            const refY = base + L.oy;
+            if (refY < -20 || refY - gl.tops.reduce((a, b) => Math.max(a, b), 0) * fs * sy > H + 20) continue;
+            const x0 = r.left + gl.u0 * fs * sx;
+            const cap = clamp(fs * 0.05 * pk, 3, 42);
+            surfaces.push({ pile: glyphPile(wp, L, gl, fs, sx, sy, cap), x0, x1: x0 + gl.uw * fs * sx, refY, kind: "text" });
           }
         }
       }
@@ -516,12 +552,12 @@
           const r = el.getBoundingClientRect();
           if (r.width < 24 || r.bottom < 0 || r.top > H || r.top < -2) return;
           if (kind === "ui" && el.classList.contains("ss") && el.hidden) return;
-          if (el.__fxVisT !== frame - (frame % 10)) { el.__fxVisT = frame - (frame % 10); el.__fxVis = vis(el, r.left + r.width / 2, Math.min(H - 2, r.top + 4)); }
+          if (el.__fxVisT !== tick) { el.__fxVisT = tick; el.__fxVis = vis(el, r.left + r.width / 2, Math.min(H - 2, r.top + 4)); }
           if (!el.__fxVis) return;
           let wp = piles.get(el); if (!wp) { wp = new Map(); piles.set(el, wp); }
-          const w = r.width - 6, cap = clampN(capK * pk * 5 + 2, 2, 22);
-          let p = wp.get("t"); p = p ? fit(p, w, cap) : mkPile(w, cap, 5); wp.set("t", p);
-          surfaces.push({ pile: p, x0: r.left + 3, x1: r.right - 3, y: r.top, kind });
+          const w = r.width - 6, cap = clamp(capK * pk * 5 + 2, 2, 22);
+          let p = wp.get("t"); p = p ? fitFlat(p, w, cap) : mkPile(w, cap, 5); wp.set("t", p);
+          surfaces.push({ pile: p, x0: r.left + 3, x1: r.right - 3, refY: r.top, kind });
         });
       };
       if (sn.photos) edge(PHOTO_SEL, "photo", 1.2);
@@ -533,19 +569,20 @@
       dpr = Math.min(devicePixelRatio || 1, 1.5); W = innerWidth; H = innerHeight;
       cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
     }
+    const targetN = () => Math.round(FX.snow.amount * 4.2 * clamp((W * H) / (1440 * 900), 0.4, 1.4));
     function setup() {
       teardown();
       if (!snowOn()) return;
       cv = document.createElement("canvas"); cv.className = "fx-snow"; cv.setAttribute("aria-hidden", "true");
       document.body.appendChild(cv); ctx = cv.getContext("2d"); size(); mkSprite();
-      target = Math.round(FX.snow.amount * 4.2 * clampN((W * H) / (1440 * 900), 0.4, 1.4));
+      target = targetN();
       flakes = []; for (let i = 0; i < target; i++) flakes.push(newFlake(false));
       last = 0; wake();
     }
     function teardown() { if (cv) { cv.remove(); cv = null; ctx = null; } flakes = []; surfaces = []; floorPile.p = null; }
-    window.addEventListener("resize", () => { if (cv) { size(); target = Math.round(FX.snow.amount * 4.2 * clampN((W * H) / (1440 * 900), 0.4, 1.4)); } });
+    window.addEventListener("resize", () => { if (cv) { size(); target = targetN(); } });
 
-    /* ---- hraní: závan a shrabování ---- */
+    /* ---- hraní: závan ---- */
     window.addEventListener("pointerdown", (e) => {
       if (!cv || !FX.snow.play) return;
       const n = Math.round(10 + FX.snow.react * 0.25);
@@ -557,30 +594,27 @@
       if (!cv) return false;
       const dt = last ? Math.min(0.05, (now - last) / 1000) : 0.016; last = now; frame++;
       const sn = FX.snow, t = now * 0.001, k60 = dt * 60;
-      collect();
-      // vítr + poryvy
+      collect(now);
       const baseWind = sn.wind * 0.9;
       const storm = now < stormUntil ? 1 + Math.min(1, (stormUntil - now) / 1500) * 3 : 0;
       gust = Math.sin(t * 0.37) * Math.sin(t * 0.13 + 1.3) * sn.gust * 2.4 + Math.sin(t * 1.9) * sn.gust * 0.35 + storm * (60 + Math.sin(t * 2.3) * 35);
       const wind = baseWind + gust;
       const react = sn.react / 100, R = 70 + react * 120;
-      // ukazatel jako vítr
       if (P.inside) {
         const rawx = lpx > -9000 ? P.x - lpx : 0, rawy = lpy > -9000 ? P.y - lpy : 0;
         pvx = lerp(pvx, rawx, 0.35); pvy = lerp(pvy, rawy, 0.35); lpx = P.x; lpy = P.y;
       } else { pvx *= 0.8; pvy *= 0.8; lpx = lpy = -9999; }
       const pspeed = Math.hypot(pvx, pvy);
-      // bins pro kolize (pásy 64 px)
+      // pásy 64 px pro rychlé hledání kolizí
       const bins = new Map();
       for (const sf of surfaces) {
-        const lo = Math.floor((sf.y - sf.pile.cap - 4) / 64), hi = Math.floor((sf.y + 4) / 64);
+        const p = sf.pile, lo = Math.floor((sf.refY - p.bmax - p.cap - 4) / 64), hi = Math.floor((sf.refY + 4) / 64);
         for (let b = lo; b <= hi; b++) { let a = bins.get(b); if (!a) bins.set(b, a = []); a.push(sf); }
       }
       const pk = sn.pile / 60, sizeK = 0.5 + sn.size / 100;
       for (let i = flakes.length - 1; i >= 0; i--) {
         const f = flakes[i];
         f.life += dt;
-        // cílová rychlost (pád + vítr + vlnění), skutečná se k ní pomalu vrací
         const fall = (38 + 60 * f.z) * (0.8 + sn.amount / 250);
         const tvx = wind * f.z * 0.55 + Math.sin(t * f.fr + f.ph) * (16 + 14 * f.z), tvy = fall + Math.cos(t * f.fr * 0.8 + f.ph) * 8 - sv * 3.2;
         f.vx += (tvx - f.vx) * 0.035 * k60; f.vy += (tvy - f.vy) * 0.035 * k60;
@@ -593,19 +627,21 @@
         }
         const py = f.y;
         f.x += f.vx * dt; f.y += f.vy * dt;
-        // kolize s římsami (jen padající dolů)
         if (f.vy > 0 && sn.pile > 0) {
           const y0 = py, y1 = f.y; let best = null, by = Infinity;
-          for (let b = Math.floor(Math.min(y0, y1) / 64) - 0; b <= Math.floor(Math.max(y0, y1) / 64) + 1; b++) {
+          for (let b = Math.floor(Math.min(y0, y1) / 64); b <= Math.floor(Math.max(y0, y1) / 64) + 1; b++) {
             const a = bins.get(b); if (!a) continue;
             for (const sf of a) {
-              if (f.x < sf.x0 || f.x > sf.x1) continue;
-              const ey = sf.y - heightAt(sf.pile, f.x - sf.x0);
+              if (f.x < sf.x0 || f.x >= sf.x1) continue;
+              const p = sf.pile, ci = clamp(Math.floor((f.x - sf.x0) / p.cw), 0, p.n - 1);
+              if (!p.ok[ci] || p.h[ci] >= p.cap * 0.97) continue;      // plná římsa sníh nepojme → propustí ho níž
+              const ey = sf.refY - topOf(p, ci);
               if (y0 <= ey + 0.5 && y1 >= ey - 0.5 && ey < by) { by = ey; best = sf; }
             }
           }
           if (best) {
             const r = (1.2 + f.z * 1.4) * sizeK;
+            landed[best.kind] = (landed[best.kind] || 0) + 1;
             addSnow(best, f.x, Math.PI * r * r * 2.4 * (0.5 + pk * 0.7));
             if (flakes.length > target) flakes.splice(i, 1); else Object.assign(f, newFlake(true));
             continue;
@@ -617,20 +653,19 @@
           if (wind > 40 && Math.random() < 0.5) f.x = rnd(-80, W * 0.3);
         }
       }
-      // doplnit na cílový počet
       while (flakes.length < target) flakes.push(newFlake(true));
       // shrabování: držení tlačítka (nebo rychlé tažení) rozhrabe hromádky
       if (P.inside && sn.play && (P.down || pspeed > 14) && sn.pile > 0) {
         const power = (P.down ? 1 : 0.35) * react, rad = 34 + react * 60;
         let made = 0;
         for (const sf of surfaces) {
-          const p = sf.pile; if (sf.y - p.cap - rad > P.y || sf.y + rad < P.y) continue;
+          const p = sf.pile; if (sf.refY - p.bmax - p.cap - rad > P.y || sf.refY + rad < P.y) continue;
           const i0 = Math.max(0, Math.floor((P.x - rad - sf.x0) / p.cw)), i1 = Math.min(p.n - 1, Math.ceil((P.x + rad - sf.x0) / p.cw));
           for (let i = i0; i <= i1; i++) {
-            const cx = sf.x0 + (i + 0.5) * p.cw, d = Math.abs(cx - P.x); if (d > rad || p.h[i] < 0.4) continue;
+            const cx = sf.x0 + (i + 0.5) * p.cw, d = Math.abs(cx - P.x); if (d > rad || p.h[i] < 0.4 || !p.ok[i]) continue;
             const take = Math.min(p.h[i], p.h[i] * 0.35 * power + 0.2 * power) * (1 - d / rad);
             p.h[i] -= take;
-            if (made < 14 && Math.random() < take * 0.6) { made++; spawn(cx, sf.y - p.h[i], pvx * 18 + rnd(-40, 40), pvy * 12 - rnd(20, 90), rnd(0.5, 1)); }
+            if (made < 14 && Math.random() < take * 0.6) { made++; spawn(cx, sf.refY - topOf(p, i), pvx * 18 + rnd(-40, 40), pvy * 12 - rnd(20, 90), rnd(0.5, 1)); }
           }
         }
       }
@@ -642,32 +677,40 @@
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.clearRect(0, 0, W, H);
       const tone = FX.snow.tone;
-      // hromádky
       const fill = tone === "ink" ? "#0c0b09" : tone === "ice" ? "#e4eefb" : "#ffffff";
       const edgeC = tone === "ink" ? "rgba(0,0,0,0)" : "rgba(40,55,80,.34)";
+      ctx.fillStyle = fill; ctx.lineWidth = 1; ctx.strokeStyle = edgeC;
       for (const sf of surfaces) {
-        const p = sf.pile; if (!p.h.some((v) => v > 0.25)) continue;
-        if (sf.kind !== "floor" && (sf.y < -30 || sf.y > H + 30)) continue;
-        const xs = (i) => sf.x0 + (i + 0.5) * p.cw, h = p.h;
-        ctx.beginPath(); ctx.moveTo(sf.x0, sf.y + 1);
-        ctx.lineTo(sf.x0, sf.y - h[0]);
-        for (let i = 0; i < p.n - 1; i++) { const mx = (xs(i) + xs(i + 1)) / 2, my = sf.y - (h[i] + h[i + 1]) / 2; ctx.quadraticCurveTo(xs(i), sf.y - h[i], mx, my); }
-        ctx.lineTo(sf.x1, sf.y - h[p.n - 1]); ctx.lineTo(sf.x1, sf.y + 1); ctx.closePath();
-        ctx.fillStyle = fill; ctx.fill();
-        ctx.lineWidth = 1; ctx.strokeStyle = edgeC; ctx.stroke();
+        const p = sf.pile, n = p.n, h = p.h, b = p.b, ok = p.ok, ref = sf.refY, cw = p.cw, x0 = sf.x0;
+        if (ref < -40 || ref - p.bmax > H + 40 && sf.kind !== "floor") continue;
+        let any = false; for (let i = 0; i < n; i++) if (h[i] > 0.5) { any = true; break; }
+        if (!any) continue;
+        const fp = new Path2D(), ep = new Path2D();
+        let i = 0;
+        while (i < n) {
+          if (!ok[i] || h[i] < 0.45) { i++; continue; }
+          let j = i; while (j < n && ok[j] && h[j] >= 0.45) j++;
+          fp.moveTo(x0 + i * cw, ref - b[i] + 1);
+          ep.moveTo(x0 + i * cw, ref - b[i]);
+          for (let k = i; k < j; k++) { const yy = ref - b[k] - h[k]; fp.lineTo(x0 + (k + 0.5) * cw, yy); ep.lineTo(x0 + (k + 0.5) * cw, yy); }
+          fp.lineTo(x0 + j * cw, ref - b[j - 1] + 1);
+          ep.lineTo(x0 + j * cw, ref - b[j - 1]);
+          for (let k = j - 1; k >= i; k--) fp.lineTo(x0 + (k + 0.5) * cw, ref - b[k] + 1);
+          fp.closePath();
+          i = j;
+        }
+        ctx.fill(fp); ctx.stroke(ep);                  // obrys jen po horním okraji, ne podél písmene
       }
-      // vločky
-      ctx.globalAlpha = 1;
       const sk = 0.5 + FX.snow.size / 100;
       for (const f of flakes) {
-        const r = (1.4 + f.z * 2.1) * sk, a = clampN(0.45 + f.z * 0.4, 0.4, 1);
-        ctx.globalAlpha = a; ctx.drawImage(sprite, f.x - r * 1.6, f.y - r * 1.6, r * 3.2, r * 3.2);
+        const r = (1.4 + f.z * 2.1) * sk;
+        ctx.globalAlpha = clamp(0.45 + f.z * 0.4, 0.4, 1); ctx.drawImage(sprite, f.x - r * 1.6, f.y - r * 1.6, r * 3.2, r * 3.2);
       }
       ctx.globalAlpha = 1;
     }
     const storm = () => { stormUntil = performance.now() + 6500; for (let i = 0; i < Math.min(120, target); i++) spawn(rnd(-60, W), rnd(-H * 0.2, H * 0.6), rnd(60, 160), rnd(20, 90), rnd(0.5, 1.2)); wake(); };
     const clearAll = () => { gen++; wake(); };
-    return { setup, teardown, step, active, storm, clearAll, dbg: () => ({ flakes: flakes.length, target, surfaces: surfaces.length, floor: floorPile.p ? Array.from(floorPile.p.h).reduce((a, b) => a + b, 0) : -1, kinds: surfaces.reduce((m, s) => (m[s.kind] = (m[s.kind] || 0) + 1, m), {}), withSnow: surfaces.filter((s) => s.pile.h.some((v) => v > 0.25)).length }) };
+    return { setup, teardown, step, active, storm, clearAll, dbg: () => ({ landed, flakes: flakes.length, target, surfaces: surfaces.length, floor: floorPile.p ? Array.from(floorPile.p.h).reduce((a, b) => a + b, 0) : -1, kinds: surfaces.reduce((m, s) => (m[s.kind] = (m[s.kind] || 0) + 1, m), {}), withSnow: surfaces.filter((s) => s.pile.h.some((v) => v > 0.25)).length }) };
   })();
 
   /* ============================================================

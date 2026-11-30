@@ -73,7 +73,7 @@
       "strength": 14
     },
     "snow": {
-      "on": true,
+      "on": false,
       "season": "winter",
       "amount": 45,
       "size": 19,
@@ -86,7 +86,9 @@
       "text": true,
       "photos": true,
       "ui": true,
-      "play": true
+      "play": true,
+      "plow": true,
+      "plowAt": 70
     }
   }
 }

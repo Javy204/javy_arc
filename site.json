@@ -49,7 +49,7 @@
       "lag": 28
     },
     "glass": {
-      "on": true,
+      "on": false,
       "tone": "light",
       "blur": 8,
       "tint": 27,

@@ -28,3 +28,6 @@
 @media (max-width: 640px) {
   .fm-reveal { bottom: max(16px, env(safe-area-inset-bottom)); font-size: 10px; }
 }
+
+/* 404.html: odkaz zpět je vidět hned a smí se zalomit */
+.fm-reveal.e404 { white-space: normal; text-align: center; max-width: min(92vw, 560px); line-height: 1.55; }

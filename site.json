@@ -7,7 +7,7 @@
   "based": "PRAGUE",
   "shoots": "MUSIC · FASHION · PORTRAIT · EVENT",
   "since": "2021",
-  "footer": "JAVY © 2026 · STUDIO",
+  "footer": "JAVY © 2026 · STUDIO · ANONYMOUS STATS, NO COOKIES",
   "contacts": [
     {
       "label": "EMAIL",
@@ -71,24 +71,6 @@
     "magnet": {
       "on": true,
       "strength": 14
-    },
-    "snow": {
-      "on": false,
-      "season": "winter",
-      "amount": 45,
-      "size": 19,
-      "wind": 33,
-      "gust": 47,
-      "pile": 60,
-      "react": 65,
-      "tone": "white",
-      "floor": true,
-      "text": true,
-      "photos": true,
-      "ui": true,
-      "play": true,
-      "plow": true,
-      "plowAt": 70
     }
   },
   "analytics": {

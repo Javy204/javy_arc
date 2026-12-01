@@ -3,12 +3,11 @@
    Zapíná se třídami na <html>, které nastavuje fx.js podle nastavení z administrace.
    ============================================================ */
 
-/* iOS sám nezvětšuje text (jinak by se písmena posunula proti spočítaným vrškům, na které se sype sníh) */
+/* iOS sám nezvětšuje text (písmena by se jinak posunula proti vlně a rozložení) */
 html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 
 /* ---- písmena nadpisů: jen posun přes top/left, takže se kerning nemění ---- */
 .fxc { position: relative; }
-.fxb { display: inline-block; width: 0; height: 0; overflow: hidden; }
 .fxc.fxo { color: transparent; -webkit-text-stroke: .018em var(--fxi, currentColor); }
 html.fx-text .line { overflow: visible; }          /* vlna smí vyjet nad/pod řádek */
 
@@ -130,5 +129,3 @@ html.fx-glass-panels .fm-reveal {
 
 @media (prefers-reduced-motion: reduce) { .fx-grain.move { animation: none; } }
 
-/* ---- sníh ---- */
-.fx-snow { position: fixed; left: 0; top: 0; z-index: 56; pointer-events: none; }  /* rozměr v px nastavuje fx.js podle viditelné plochy */

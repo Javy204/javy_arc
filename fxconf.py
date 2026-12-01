@@ -50,24 +50,6 @@ SCHEMA = {
         "on":       ("bool", False),
         "strength": ("num", 40, 0, 100),
     },
-    "snow": {                                   # sníh s fyzikou: padá, usazuje se, dá se s ním hrát
-        "on":      ("bool", True),
-        "season":  ("enum", "winter", ["winter", "always"]),   # winter = 20. 11. – 15. 3., pak se vypne sám
-        "amount":  ("num", 45, 5, 100),
-        "size":    ("num", 50, 10, 100),
-        "wind":    ("num", 12, -100, 100),      # záporné = zleva doprava opačně
-        "gust":    ("num", 35, 0, 100),         # náhodné poryvy
-        "pile":    ("num", 60, 0, 100),         # kolik se ho nasype (0 = nic se neusazuje)
-        "react":   ("num", 65, 0, 100),         # jak moc ho odfoukne myš / prst
-        "tone":    ("enum", "white", ["white", "ice", "ink"]),
-        "floor":   ("bool", True),              # na spodu obrazovky
-        "text":    ("bool", True),              # na písmenech velkých nadpisů
-        "photos":  ("bool", True),              # na horních hranách fotek
-        "ui":      ("bool", True),              # na panelech, kartách a lištách
-        "play":    ("bool", True),              # klik = závan, držení = shrabování
-        "plow":    ("bool", True),              # sněžný pluh odhrne sníh ze dna, když se naplní
-        "plowAt":  ("num", 70, 30, 95),         # při kolika % zaplnění dna pluh přijede
-    },
 }
 
 # Rychlé styly: jen to, co se mění oproti výchozímu stavu
@@ -75,15 +57,7 @@ PRESETS = {
     "off": {
         "label": "Vypnuto", "note": "Čistý web bez efektů",
         "fx": {"text": {"on": False}, "cursor": {"style": "system"}, "glass": {"on": False},
-               "float": {"kind": "none"}, "grain": {"amount": 0}, "magnet": {"on": False}, "snow": {"on": False}},
-    },
-    "winter": {
-        "label": "Zima", "note": "Sníh, který se usazuje a hraje si s tebou",
-        "fx": {"text": {"on": True, "mode": "lift", "strength": 42, "radius": 22, "tail": 68, "scroll": 25, "outline": False},
-               "cursor": {"style": "ring", "size": 36, "lag": 40},
-               "glass": {"on": True, "tone": "light", "blur": 20, "tint": 42, "saturate": 140, "hud": True, "panels": True},
-               "float": {"kind": "none"}, "grain": {"amount": 10, "move": True}, "magnet": {"on": False},
-               "snow": {"on": True, "season": "winter", "amount": 55, "size": 55, "wind": 14, "gust": 40, "pile": 70, "react": 70, "tone": "white"}},
+               "float": {"kind": "none"}, "grain": {"amount": 0}, "magnet": {"on": False}},
     },
     "calm": {
         "label": "Klid", "note": "Jemná vlna a tečka",

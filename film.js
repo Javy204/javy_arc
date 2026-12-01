@@ -19,11 +19,6 @@ const gridBrowse = $("#gridBrowse");
 const browseToggle = $("#browseToggle");
 let browseMode = "strip";
 try { browseMode = localStorage.getItem("javy-browsemode") || "strip"; } catch (er) {}
-const groupEl = $("#group");
-const groupList = $("#groupList");
-const groupReveal = $("#groupReveal");
-const gLayers = [$("#gRevA"), $("#gRevB")];
-let gLayer = 0, gAccum = 0;
 const workIndex = $("#workIndex");
 const workReveal = $("#workReveal");
 const wrLayers = [$("#wrA"), $("#wrB")];
@@ -114,7 +109,7 @@ async function loadData() {
 
 /* ---- přednačtení fotek ----
    preview = obrázek, který se ukáže hned (reveal ve WORK / ve skupině).
-   Musí odpovídat indexu v setWorkActive / setGroupActive: min(2, len-1). */
+   Musí odpovídat indexu v setWorkActive: min(2, len-1). */
 /* střední velikost fotky (1280 px WebP z build.py) — na pás, pozadí a náhledy; plná velikost jen v lightboxu */
 const medOf = (u) => (u ? u.replace(/^photos\//, "photos/_m/").replace(/\.[a-z0-9]+$/i, ".webp") : u);
 document.addEventListener("error", (e) => {                 // chybí-li střední verze, vezmi plnou (jednou)
@@ -414,7 +409,7 @@ function paintStrip() {
     whActive = best;
     for (let i = 0; i < whMeta.length; i++) whMeta[i].el.classList.toggle("active", i === best);
     const pinned = sWork.getBoundingClientRect().top <= 1;
-    if (pinned && stage.hidden && groupEl.hidden) crumb.textContent = `WORK / ${SETS[best].title.toUpperCase()}`;
+    if (pinned && stage.hidden) crumb.textContent = `WORK / ${SETS[best].title.toUpperCase()}`;
   }
 }
 // aktivní = panel nejblíž středu obrazovky (počítá se i během dojíždění)
@@ -431,7 +426,7 @@ function updateWhActive() {
     whEls.forEach((el, k) => el.classList.toggle("active", k === best));
     // crumb přepiš jen když je WORK reálně na obraze (připnutý nahoře), ne na intru
     const pinned = sWork.getBoundingClientRect().top <= 1;
-    if (pinned && stage.hidden && groupEl.hidden) crumb.textContent = `WORK / ${SETS[best].title.toUpperCase()}`;
+    if (pinned && stage.hidden) crumb.textContent = `WORK / ${SETS[best].title.toUpperCase()}`;
   }
 }
 // hloubka: panel u středu velký, ke krajům menší; fotka uvnitř rámu parallaxuje
@@ -965,7 +960,7 @@ function cycleWorkMode() {
 // plynulý doběh pozice náhledu (volá se každý tick z step()) — už NEPOUŽITO (nahrazeno filmem)
 function stepReveal() {
   return;
-  if (journey.hidden || !stage.hidden || !groupEl.hidden) return;
+  if (journey.hidden || !stage.hidden) return;
   if (!workReveal.classList.contains("on")) return;
   if (revealSnap) { revealCurP = revealTargetP; revealSnap = false; }
   else revealCurP += (revealTargetP - revealCurP) * REVEAL_EASE;
@@ -1041,25 +1036,21 @@ function updateJourney() {
 
 /* ---- WORK -> pás ---- */
 let currentGroup = null;
-let viaDrum = false;      // přišel jsem do shootu z bubnu (ALL)? pak se zpět vrací do něj
 let shootIdx = 0;         // který shoot skupiny je právě otevřený
 let currentSet = null;   // aktuálně otevřený shoot — ať to ví i applyBrowseMode() při přepnutí
-let coverEls = [], gFocus = -1, zoomOutAccum = 0;
-let drum = null, itemEls = [], gTargetAngle = 0, gCurrentAngle = 0, gSnapT = 0;
-const STEP = 52, DRUMR = "42vh";
 
 function openShoot(idx) {
   const set = SETS[idx];
   if (set.isGroup) {          // skupina: rovnou nejnovější shoot, ostatní jsou v liště dole
-    currentGroup = set; viaDrum = false; shootIdx = 0;
+    currentGroup = set; shootIdx = 0;
     buildStrip(set.shoots[0]); enterStrip();
     return;
   }
-  currentGroup = null; viaDrum = false;
+  currentGroup = null;
   buildStrip(set); enterStrip();
 }
 function enterStrip() {
-  journey.hidden = true; dotsNav.hidden = true; groupEl.hidden = true;
+  journey.hidden = true; dotsNav.hidden = true;
   stage.hidden = false; back.hidden = false; browseToggle.hidden = false;
   applyBrowseMode();
   measure();
@@ -1262,141 +1253,12 @@ function switchShoot(i) {
 const crumbOf = (set) => (currentGroup && currentGroup.shoots.includes(set) ? `${currentGroup.title} / ${set.title}` : set.title).toUpperCase();
 function backFromStrip() {
   stage.hidden = true; browseToggle.hidden = true; sheet.hidden = true; ssOpen = false; ssDim.style.opacity = 0; ssDim.style.pointerEvents = "none";
-  if (currentGroup && viaDrum) openGroup(currentGroup);
-  else { currentGroup = null; viaDrum = false; journey.hidden = false; dotsNav.hidden = false; back.hidden = true; updateJourney(); }
+  currentGroup = null; journey.hidden = false; dotsNav.hidden = false; back.hidden = true; updateJourney();
 }
-
-/* ---- GROUP: výběr shootů = velká slova + reveal (jako WORK) ---- */
-function openGroup(set) {
-  currentGroup = set;
-  journey.hidden = true; dotsNav.hidden = true; stage.hidden = true;
-  groupEl.hidden = false; back.hidden = false;
-  renderGroupIndex(set.shoots);
-  gFocus = -1; gCurrentAngle = 0; gTargetAngle = 0;
-  gGo(0);
-}
-function renderGroupIndex(shoots) {
-  groupList.innerHTML = ""; coverEls = []; itemEls = [];
-  drum = document.createElement("div");
-  drum.className = "drum";
-  shoots.forEach((sh, i) => {
-    const item = document.createElement("div");
-    item.className = "drum-item";
-    const w = document.createElement("div");
-    w.className = "dw";
-    w.textContent = sh.title;
-    item.appendChild(w);
-    item.addEventListener("click", () => (i === gFocus ? coverZoom(i) : gGo(i)));
-    drum.appendChild(item);
-    itemEls.push(item);
-    coverEls.push(w);
-  });
-  groupList.appendChild(drum);
-  positionDrum();
-}
-// rozmístí slova po plášti válce (další shoot je vždy níž, „přijede" zdola)
-function positionDrum() {
-  itemEls.forEach((it, i) => {
-    it.style.transform = `translate(-50%, -50%) rotateX(${-i * STEP}deg) translateZ(${DRUMR})`;
-  });
-}
-// otoč buben na daný shoot
-function gGo(i) {
-  i = Math.max(0, Math.min(coverEls.length - 1, i));
-  gTargetAngle = i * STEP;
-  setGroupActive(i);
-}
-function gMove(d) { gGo(gFocus + d); }
-function setGroupActive(i) {
-  if (!currentGroup || i < 0 || i === gFocus) return;
-  gFocus = i;
-  const sh = currentGroup.shoots[i];
-  // crossfade fotky za textem
-  gLayer = 1 - gLayer;
-  const top = gLayers[gLayer], other = gLayers[1 - gLayer];
-  top.style.backgroundImage = `url("${medOf(coverOf(sh) || "")}")`;
-  top.classList.add("on");
-  other.classList.remove("on");
-  itemEls.forEach((it, k) => it.classList.toggle("active", k === i));
-  crumb.textContent = `${currentGroup.title.toUpperCase()} / ${sh.title.toUpperCase()}`;
-  counter.textContent = `${pad2(i + 1)} / ${pad2(coverEls.length)}`;
-}
-// plynulé otáčení válce + hloubka (mizení, rozostření, zmenšení dozadu)
-function stepDrum(dt) {
-  if (!itemEls.length || !drum) return;
-  gCurrentAngle += (gTargetAngle - gCurrentAngle) * ease(0.12, dt);
-  drum.style.transform = `rotateX(${gCurrentAngle.toFixed(2)}deg)`;
-  itemEls.forEach((it, i) => {
-    const c = Math.cos((gCurrentAngle - i * STEP) * Math.PI / 180);
-    const cl = Math.max(0, c);
-    it.style.opacity = (cl * cl).toFixed(3);
-    it.style.filter = `blur(${((1 - cl) * 2.4).toFixed(2)}px)`;
-    it.firstChild.style.transform = `scale(${(0.8 + 0.2 * cl).toFixed(3)})`;
-  });
-  // fotku/crumb přepni podle nejbližšího shootu (i během plynulého scrollu)
-  const near = Math.max(0, Math.min(coverEls.length - 1, Math.round(gCurrentAngle / STEP)));
-  if (near !== gFocus) setGroupActive(near);
-}
-function coverZoom(i) {
-  if (i < 0 || !currentGroup) return;
-  viaDrum = true; shootIdx = i;
-  buildStrip(currentGroup.shoots[i]);
-  enterStrip();
-}
-function backFromGroup() {
-  groupEl.hidden = true; journey.hidden = false; dotsNav.hidden = false; back.hidden = true; currentGroup = null; updateJourney();
-}
-// scroll (nahoru/dolů i do strany) přepíná mezi shooty s crossfade
-groupEl.addEventListener("wheel", (e) => {
-  if (groupEl.hidden) return;
-  e.preventDefault();
-  const d = (Math.abs(e.deltaY) >= Math.abs(e.deltaX)) ? e.deltaY : e.deltaX;
-  const maxA = (coverEls.length - 1) * STEP;
-  gTargetAngle = Math.max(0, Math.min(maxA, gTargetAngle + d * 0.32));
-  // po zastavení scrollu dojeď na nejbližší shoot
-  clearTimeout(gSnapT);
-  gSnapT = setTimeout(() => {
-    const i = Math.max(0, Math.min(coverEls.length - 1, Math.round(gTargetAngle / STEP)));
-    gTargetAngle = i * STEP;
-  }, 130);
-}, { passive: false });
-
-/* Buben se na dotyku ovládá jen ťukáním na jednotlivé shooty — svislý tah
-   je tu volný a slouží stejně jako všude jinde: stáhni to dolů a jsi zpátky
-   ve WORKu (na telefonu by nikdo neměl muset trefit šipku zpět). */
-(function swipeToDismissGroup() {
-  let down = false, sy = 0, dyLast = 0, moved = false;
-  groupEl.addEventListener("pointerdown", (e) => {
-    if (groupEl.hidden) return;
-    down = true; moved = false; sy = e.clientY; dyLast = 0;
-  });
-  groupEl.addEventListener("pointermove", (e) => {
-    if (!down) return;
-    const dy = e.clientY - sy;
-    if (!moved && dy > 8) moved = true;
-    if (!moved) return;
-    dyLast = dy;
-    const t = Math.min(1, dy / 340);
-    groupList.style.cssText = `transition:none; transform:translateY(${dy}px); opacity:${(1 - t * .6).toFixed(3)};`;
-  });
-  function end() {
-    if (!down) return;
-    down = false;
-    if (moved && dyLast > 130) { groupList.style.cssText = ""; backFromGroup(); return; }
-    if (moved) {
-      groupList.style.cssText = "transition: transform .32s cubic-bezier(.2,.8,.3,1), opacity .32s ease;";
-      requestAnimationFrame(() => (groupList.style.cssText += "transform:none; opacity:1;"));
-      setTimeout(() => (groupList.style.cssText = ""), 340);
-    }
-  }
-  groupEl.addEventListener("pointerup", end);
-  groupEl.addEventListener("pointercancel", end);
-})();
 
 back.addEventListener("click", () => {
   if (!light.hidden) { closeLightTo(currentOriginEl()); return; }
   if (!stage.hidden) { backFromStrip(); return; }
-  if (!groupEl.hidden) { backFromGroup(); return; }
 });
 
 /* ---- build strip ---- */
@@ -1504,13 +1366,6 @@ viewport.addEventListener("wheel", (e) => {
   e.preventDefault();
   let d = e.deltaY, dx = e.deltaX;
   if (e.deltaMode === 1) { d *= 16; dx *= 16; } else if (e.deltaMode === 2) { d *= window.innerHeight; }
-  // ve skupině: scroll nahoru na začátku pásu = zoom zpět na přehled
-  if (currentGroup && viaDrum && targetX >= maxX - 1 && d < 0) {
-    zoomOutAccum += -d;
-    if (zoomOutAccum > 140) { zoomOutAccum = 0; backFromStrip(); }
-    return;
-  }
-  zoomOutAccum = 0;
   targetX = clamp(targetX - (d + dx) * 1.15);
   scheduleSnap();
 }, { passive: false });
@@ -1598,18 +1453,11 @@ viewport.addEventListener("pointerup", endDrag);
 viewport.addEventListener("pointercancel", endDrag);
 
 document.addEventListener("keydown", (e) => {
-  const devKeys = light.hidden && stage.hidden && groupEl.hidden;
+  const devKeys = light.hidden && stage.hidden;
   if ((e.key === "b" || e.key === "B") && devKeys) { toggleBeta(); return; }
   if ((e.key === "v" || e.key === "V") && devKeys && betaOn()) { cycleWorkMode(); return; }
   if ((e.key === "l" || e.key === "L") && devKeys && betaOn()) { cycleWorkLayout(); return; }
   if (!light.hidden) { if (e.key === "Escape") closeLightTo(currentOriginEl()); else if (e.key === "ArrowRight") stepLight(1); else if (e.key === "ArrowLeft") stepLight(-1); return; }
-  if (!groupEl.hidden) {
-    if (e.key === "Escape") backFromGroup();
-    else if (e.key === "ArrowRight") gMove(1);
-    else if (e.key === "ArrowLeft") gMove(-1);
-    else if (e.key === "ArrowDown" || e.key === "Enter") coverZoom(gFocus);
-    return;
-  }
   if (!stage.hidden) {
     const sp = Math.min(window.innerWidth * 0.5, 520);
     if (e.key === "Escape") backFromStrip();
@@ -1622,7 +1470,6 @@ document.addEventListener("keydown", (e) => {
 let curNearest = -1;
 function step(dt) {
   stepWorkH(dt);
-  if (!groupEl.hidden) { stepDrum(dt); return; }
   if (stage.hidden || !ITEMS.length || browseMode === "grid") return;   // mřížka scrolluje nativně, tohle nepočítá nic navíc
   vw = window.innerWidth || document.documentElement.clientWidth;
   if (!dragging) {                                  // při tahu currentX řídí přímo prst (1:1), sem se nesahá
@@ -1827,7 +1674,7 @@ function startLoop() {
 /* ---- go ---- */
 const loader = initLoader();
 journey.addEventListener("scroll", updateJourney, { passive: true });
-window.addEventListener("resize", () => { if (wfPhone !== null && wfPhone !== isPhone()) renderWorkFilm(); sizeCollage(); updateFilm(window.innerHeight); fitText(); layoutWork(); if (!groupEl.hidden) positionDrum(); else if (!stage.hidden) measure(); else updateJourney(); });
+window.addEventListener("resize", () => { if (wfPhone !== null && wfPhone !== isPhone()) renderWorkFilm(); sizeCollage(); updateFilm(window.innerHeight); fitText(); layoutWork(); if (!stage.hidden) measure(); else updateJourney(); });
 (async () => {
   loader.set(4);
   await loadData();                       // manifest

@@ -449,12 +449,42 @@ def bake_analytics():
 bake_analytics()
 
 # ═══════════════════════════════════════════════════════════════
+#  404.html — špatná adresa = FOTOMAT (GitHub Pages ho ukáže u každé neexistující URL).
+#  Generuje se z fotomat/index.html, ať se obě stránky nerozejdou; mění se jen texty a meta.
+#  Absolutní cesty fungují díky <base href="/">.
+# ═══════════════════════════════════════════════════════════════
+def bake_404():
+    src_fn = os.path.join("fotomat", "index.html")
+    if not os.path.exists(src_fn):
+        return
+    with open(src_fn, encoding="utf-8") as f:
+        t = f.read()
+    t = re.sub(r"  <!--site:meta-->.*?<!--/site:meta-->", lambda m: (
+        "  <title>404 — wrong place · JAVY</title>\n"
+        '  <meta name="robots" content="noindex, nofollow" />\n'
+        '  <meta name="theme-color" content="#f3f1ea" />\n'
+        '  <link rel="icon" href="/brand/favicon.svg" type="image/svg+xml" />\n'
+        '  <link rel="icon" href="/brand/favicon.ico" sizes="48x48" />\n'
+        '  <link rel="apple-touch-icon" href="/brand/apple-touch-icon.png" />'), t, count=1, flags=re.S)
+    t = t.replace("<span>JAVY · FOTOMAT</span>", "<span>JAVY · ERROR 404</span>", 1)
+    t = t.replace("<b>Take a photo.</b>", "<b>404. Wrong place. But you can still get a photo.</b>", 1)
+    t = t.replace("<span>pull the cord · drop a ℗ in the slot · your camera, nothing is stored anywhere</span>",
+                  "<span>but since you are here, the booth is open · pull the cord · drop a ℗ in the slot · your camera, nothing is stored anywhere</span>", 1)
+    t = t.replace('<a id="fmReveal" class="link fm-reveal" href="/" hidden>OPEN PORTFOLIO ↗</a>',
+                  '<a id="fmReveal" class="link fm-reveal on e404" href="/">THE PAGE YOU WANTED DOESN\'T EXIST — TAKE ME TO THE REAL WEBSITE ↗</a>', 1)
+    t = t.replace("<title>", "<title>", 1)
+    with open("404.html", "w", encoding="utf-8") as f:
+        f.write(t)
+
+bake_404()
+
+# ═══════════════════════════════════════════════════════════════
 #  CACHE-BUSTING: ?v=… u skriptů a stylesheetů v HTML = otisk obsahu souboru.
 #  Změní se soubor → změní se otisk → prohlížeč si ho stáhne znovu.
 #  (Nikdo už nemusí ručně zvyšovat čísla verzí.)
 # ═══════════════════════════════════════════════════════════════
 def bump_assets():
-    pages = ["index.html", "fotomat/index.html", "arc/index.html", "studio/index.html"]
+    pages = ["index.html", "fotomat/index.html", "404.html", "arc/index.html", "studio/index.html"]
     ref = re.compile(r'((?:src|href)=")([^"?#:]+\.(?:js|css))\?v=[^"]*(")')
     changed = []
     for fn in pages:

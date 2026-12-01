@@ -192,11 +192,24 @@ def save_site(d):
     ]
     fm = d.get("fotomat", {})
     out["fx"] = fxconf.sanitize(load_site().get("fx"))          # záložka Texty vzhled nepřepisuje
+    out["analytics"] = load_site().get("analytics", {})          # ani nastavení měření
     out["fotomat"] = {k: v for k, v in (fm.items() if isinstance(fm, dict) else [])
                       if re.fullmatch(r"[A-Za-z]+", str(k)) and k != "sat"
                       and isinstance(v, (int, float)) and not isinstance(v, bool)}
     with open(SITE_FILE, "w", encoding="utf-8") as f:
         json.dump(out, f, ensure_ascii=False, indent=2)
+        f.write("\n")
+
+GC_CODE = re.compile(r"^[a-z0-9][a-z0-9-]{0,38}[a-z0-9]$")
+
+def act_analytics(code):
+    code = (code or "").strip().lower()
+    if code and not GC_CODE.match(code):
+        raise ValueError("Kód smí obsahovat jen malá písmena, číslice a pomlčky (např. javyarc).")
+    site = load_site()
+    site["analytics"] = {"goatcounter": code}
+    with open(SITE_FILE, "w", encoding="utf-8") as f:
+        json.dump(site, f, ensure_ascii=False, indent=2)
         f.write("\n")
 
 def fx_state():
@@ -611,6 +624,14 @@ PAGE = r"""<!doctype html><html lang="cs"><head><meta charset="utf-8">
     <textarea class="txt" id="fmJson" spellcheck="false" placeholder='{ "exposure": 0.3, "contrast": 1.5, … }'></textarea>
     <div class="row2" style="margin-top:12px"><button class="primary" id="fmSave">Uložit vzhled</button><button id="fmReset">Vrátit na výchozí</button></div>
   </div>
+  <div class="card">
+    <h2>Statistiky návštěvnosti <span class="pill" id="anPill">…</span></h2>
+    <p class="note">Anonymní měření bez cookies a bez osobních údajů (GoatCounter, zdarma pro osobní weby). Uvidíš, kolik lidí chodí, odkud, které <b>shooty</b> otevírají, které <b>fotky</b> si prohlíží, jak daleko web dočtou a kdo klikne na kontakt.<br>
+    <b>Postup:</b> 1) na <code>goatcounter.com</code> se zaregistruj a vyber si kód (třeba <code>javyarc</code>). 2) Kód zadej sem a ulož. 3) Publikovat. Přehled je pak na <code>https://TVŮJKÓD.goatcounter.com</code>.<br>
+    <b>Vlastní návštěvy:</b> aby se nepočítaly, otevři jednou na každém svém zařízení <code>javyarc.com/?skipgc</code>.</p>
+    <div class="field"><label>Kód GoatCounter</label><input class="txt" id="anCode" placeholder="např. javyarc" autocomplete="off" spellcheck="false"></div>
+    <div class="row2"><button class="primary" id="anSave">Uložit</button><button id="anOff">Vypnout měření</button><a id="anLink" href="#" target="_blank" rel="noopener" style="display:none">Otevřít přehled ↗</a></div>
+  </div>
 </div></div>
 
 <div id="viewPublish" class="view"><div class="panel">
@@ -826,13 +847,25 @@ async function makeArcConfig(password,url){
   const ct=await crypto.subtle.encrypt({name:'AES-GCM',iv},key,e.encode(url));
   return {salt:b64(salt),iv:b64(iv),ct:b64(ct)};
 }
+async function loadAn(){
+  const d=await api('/api/analytics'); const c=(d&&d.code)||''; $('#anCode').value=c;
+  const p=$('#anPill'); p.textContent=c?'zapnuto':'vypnuto'; p.classList.toggle('on',!!c);
+  const l=$('#anLink'); if(c){l.href='https://'+c+'.goatcounter.com'; l.style.display='';} else l.style.display='none';
+}
 async function loadAdv(){
+  loadAn();
   const d=await api('/api/arc'); if(d&&d.url){$('#arcUrl').value=d.url;}
   const p=$('#arcPill'); p.textContent=d&&d.enabled?'zapnuto':'vypnuto'; p.classList.toggle('on',!!(d&&d.enabled));
   const s=await api('/api/site'); const fm=(s&&s.site&&s.site.fotomat)||{}; const n=Object.keys(fm).length;
   $('#fmJson').value=n?JSON.stringify(fm,null,2):'';
   const fp=$('#fmPill'); fp.textContent=n?('vlastní · '+n+' hodnot'):'výchozí'; fp.classList.toggle('on',n>0);
 }
+$('#anSave').onclick=async()=>{
+  const c=$('#anCode').value.trim().toLowerCase();
+  if(c&&!/^[a-z0-9][a-z0-9-]{0,38}[a-z0-9]$/.test(c))return toast('Kód smí mít jen malá písmena, číslice a pomlčky.','bad');
+  const d=await post('/api/analytics',{code:c}); if(d.ok)toast(c?'Měření zapnuto — publikuj, ať se projeví.':'Měření vypnuto.','ok'); loadAn();
+};
+$('#anOff').onclick=async()=>{const d=await post('/api/analytics',{code:''}); if(d.ok)toast('Měření vypnuto.','ok'); loadAn();};
 $('#arcSave').onclick=async()=>{
   const url=$('#arcUrl').value.trim(),p1=$('#arcPass').value,p2=$('#arcPass2').value;
   if(!/^https?:\/\/[^\s"']+$/.test(url))return toast('Adresa musí začínat http(s)://','bad');
@@ -1069,6 +1102,9 @@ class Handler(SimpleHTTPRequestHandler):
         if path == "/api/fx":
             self._json(fx_state())
             return
+        if path == "/api/analytics":
+            self._json({"code": str((load_site().get("analytics") or {}).get("goatcounter", ""))})
+            return
         if path == "/api/arc":
             self._json(arc_state())
             return
@@ -1112,6 +1148,11 @@ class Handler(SimpleHTTPRequestHandler):
             if path == "/api/arc":
                 act_arc(data.get("cfg"), data.get("url"))
                 self._json({"ok": True, "log": "ARC nastaveno."})
+                return
+            if path == "/api/analytics":
+                act_analytics(data.get("code", ""))
+                ok, log = rebuild()
+                self._json({"ok": ok, "log": "Měření uloženo." if ok else log})
                 return
             if path == "/api/fx":
                 act_fx(data.get("fx", {}), data.get("gear"))

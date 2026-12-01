@@ -124,15 +124,17 @@ def subshoots(folder, parent):
 # ═══════════════════════════════════════════════════════════════
 THUMBS = os.path.join(PHOTOS, "_thumbs")
 THUMB_MAX = 720
+MEDIUM = os.path.join(PHOTOS, "_m")          # střední velikost (1280 px) pro pás fotek a pozadí — plná jen v lightboxu
+MEDIUM_MAX = 1280
 
-def make_thumbs():
+def make_variant(dirname, max_side, quality, label, method=4):
     try:
         from PIL import Image, ImageOps
     except Exception:
         Image = None
     magick = shutil.which("magick") or shutil.which("convert")
     if Image is None and not magick:
-        print("⚠️  náhledy přeskočeny (chybí Pillow i ImageMagick)")
+        print(f"⚠️  {label} přeskočeny (chybí Pillow i ImageMagick)")
         return
     made = 0
     wanted = set()
@@ -143,7 +145,7 @@ def make_thumbs():
                 continue
             src = os.path.join(root, f)
             rel = os.path.splitext(os.path.relpath(src, PHOTOS))[0] + ".webp"
-            dst = os.path.join(THUMBS, rel)
+            dst = os.path.join(dirname, rel)
             wanted.add(os.path.abspath(dst))
             if os.path.exists(dst) and os.path.getmtime(dst) >= os.path.getmtime(src):
                 continue
@@ -152,24 +154,26 @@ def make_thumbs():
                 if Image is not None:
                     with Image.open(src) as im:
                         im = ImageOps.exif_transpose(im).convert("RGB")
-                        im.thumbnail((THUMB_MAX, THUMB_MAX))
-                        im.save(dst, "WEBP", quality=72, method=4)
+                        im.thumbnail((max_side, max_side))
+                        im.save(dst, "WEBP", quality=quality, method=method)
                 else:
-                    subprocess.run([magick, src, "-auto-orient", "-resize", f"{THUMB_MAX}x{THUMB_MAX}>",
-                                    "-strip", "-quality", "72", dst], check=True, capture_output=True)
+                    subprocess.run([magick, src, "-auto-orient", "-resize", f"{max_side}x{max_side}>",
+                                    "-strip", "-quality", str(quality), dst], check=True, capture_output=True)
                 made += 1
             except Exception as e:
-                print(f"  ⚠️  náhled se nepovedl: {src} ({e})")
-    removed = 0                                    # smazané fotky → smazat i náhled
-    for root, _, files in os.walk(THUMBS):
+                print(f"  ⚠️  {label} se nepovedl: {src} ({e})")
+    removed = 0                                    # smazané fotky → smazat i odvozené verze
+    for root, _, files in os.walk(dirname):
         for f in files:
             p = os.path.abspath(os.path.join(root, f))
             if p not in wanted:
                 os.remove(p); removed += 1
     if made or removed:
-        print(f"náhledy: +{made} / -{removed}")
+        print(f"{label}: +{made} / -{removed}")
 
-make_thumbs()
+make_variant(THUMBS, THUMB_MAX, 72, "náhledy")
+# q90: změřeno na tmavých i zrnitých fotkách (PSNR 40–44 dB) = bez viditelné ztráty, a přitom ~45 % menší než originál
+make_variant(MEDIUM, MEDIUM_MAX, 90, "střední velikost", method=5)
 
 
 # ═══════════════════════════════════════════════════════════════
@@ -407,6 +411,42 @@ def bake_meta():
                 f"  <url><loc>{base}/</loc></url>\n  <url><loc>{base}/fotomat/</loc></url>\n</urlset>\n")
 
 bake_meta()
+
+# ═══════════════════════════════════════════════════════════════
+#  MĚŘENÍ NÁVŠTĚVNOSTI (GoatCounter, anonymní, bez cookies)
+#  Kód se nastavuje v administraci (Pokročilé → Statistiky), uloží se do site.json ("analytics").
+#  Bez kódu se nenačítá žádný měřicí skript.
+# ═══════════════════════════════════════════════════════════════
+def bake_analytics():
+    try:
+        with open("site.json", encoding="utf-8") as f:
+            site = json.load(f)
+    except Exception:
+        return
+    code = str((site.get("analytics") or {}).get("goatcounter", "")).strip().lower()
+    if not re.fullmatch(r"[a-z0-9][a-z0-9-]{0,38}[a-z0-9]", code or ""):
+        code = ""
+    if code:
+        tag = (f'<script data-goatcounter="https://{code}.goatcounter.com/count" '
+               f'data-goatcounter-settings=\'{{"allow_local":false}}\' async src="//gc.zgo.at/count.js"></script>')
+    else:
+        tag = "<!-- měření vypnuto -->"
+    blk = f"  <!--site:analytics-->\n  {tag}\n  <!--/site:analytics-->"
+    for fn in ("index.html", "fotomat/index.html"):
+        if not os.path.exists(fn):
+            continue
+        with open(fn, encoding="utf-8") as f:
+            src = f.read()
+        if "<!--site:analytics-->" in src:
+            out = re.sub(r"  <!--site:analytics-->.*?<!--/site:analytics-->", lambda m: blk, src, count=1, flags=re.S)
+        else:
+            out = src.replace("</head>", blk + "\n</head>", 1)
+        if out != src:
+            with open(fn, "w", encoding="utf-8") as f:
+                f.write(out)
+            print("měření:", "zapnuto (" + code + ")" if code else "vypnuto", "→", fn)
+
+bake_analytics()
 
 # ═══════════════════════════════════════════════════════════════
 #  CACHE-BUSTING: ?v=… u skriptů a stylesheetů v HTML = otisk obsahu souboru.

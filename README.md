@@ -83,3 +83,14 @@ Padá po celém webu a usazuje se na dně obrazovky, na vrších písmen velkýc
 ## Ikona, náhled při sdílení odkazu, vyhledávače
 
 `build.py` při každém běhu skládá z `site.json` hlavičku stránek (titulek, popis, `og:` a `twitter:` značky pro náhled odkazu, kanonická adresa, strukturovaná data o fotografovi) a `brand.py` generuje obrázky do `brand/`: ikonu v záložce (`favicon.svg`/`.ico`), ikonu na plochu iPhonu (`apple-touch-icon.png`), ikony pro Android (`icon-*.png`) a náhledy pro sdílení 1200×630 (`og-home.png`, `og-fotomat.png`). Vedle toho vznikají `manifest.webmanifest`, `robots.txt` a `sitemap.xml`. Při změně názvu, kickeru, EST nebo tagline v administraci se obrázky samy přegenerují. Soubory v `brand/` se neupravují ručně (přepíšou se). Chceš-li jako náhled fotku, uprav `_og_home()` v `brand.py`.
+
+## Rychlost a kvalita fotek
+
+Originály (`photos/…`) zůstávají nedotčené a **plná velikost se používá všude, kde se dívá na detail**: v lightboxu a u fotky uprostřed pásu (po krátkém zastavení se vymění za originál). Pro boční fotky, pozadí a velké dlaždice v mřížce se používá střední verze `photos/_m/` (WebP, delší strana 1280 px, **kvalita 90**: změřeno na tmavých i zrnitých fotkách, rozdíl proti originálu je pod hranicí viditelnosti a soubor je zhruba poloviční). Malé náhledy `photos/_thumbs/` (720 px) jsou jen pro telefon a malé miniatury. Obojí se generuje samo při buildu a při chybějící střední verzi se vezme originál.
+
+Další úpravy: GSAP, Matter a kód FOTOMATU se stahují až při přiblížení ke scéně (≈75 kB navíc ušetřeno při příchodu); sousední fotky v lightboxu se přednačtou; efekty se při opravdovém seknutí (pod ~24 fps) samy odlehčí.
+
+## Statistiky návštěvnosti
+
+V administraci Pokročilé → Statistiky stačí zadat kód z GoatCounteru (zdarma, bez cookies). Web pak posílá jen anonymní události: otevřený shoot (`/shoot/…`), prohlížená fotka (`/photo/…`), dočtená část webu (`/section/…`), klik na kontakt (`/contact/…`) a první vytištěný proužek ve FOTOMATU. Vlastní návštěvy se nepočítají, když jednou otevřeš web s `?skipgc`. Bez kódu se žádný měřicí skript nenačítá.
+

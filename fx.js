@@ -18,6 +18,9 @@
   const lerp = (a, b, t) => a + (b - a) * t;
 
   let FX = BAKED, gear = GEAR;
+  /* adaptivní kvalita: když se web seká, efekty se samy odlehčí (1 → .7 → .45). Pamatuje se po dobu návštěvy. */
+  let Q = 1, emaMs = 16, slowFrames = 0, lastFrameT = 0;
+  try { const q = parseFloat(sessionStorage.getItem("javy-fxq")); if (q === 0.7 || q === 0.45) Q = q; } catch (e) {}
   const on = (sec) => FX && FX[sec];
   // sníh: v sezóně (20. 11. – 15. 3.) nebo pořád; v náhledu v administraci vždy
   function inSeason() {
@@ -62,8 +65,17 @@
   /* ---- jediná smyčka: spí, když se nic neděje ---- */
   let raf = 0, idleFrames = 0;
   function wake() { idleFrames = 0; if (!raf) raf = requestAnimationFrame(loop); }
+  function governor(now) {
+    if (preview) return;
+    const d = lastFrameT ? now - lastFrameT : 16; lastFrameT = now;
+    if (d > 250 || document.hidden) return;                          // přepnutá karta apod. se nepočítá
+    emaMs = emaMs * 0.92 + d * 0.08;                                   // odlehčí se jen pod ~24 fps (30 fps v úsporném režimu telefonu je v pořádku)
+    if (emaMs > 42) { if (++slowFrames > 150 && Q > 0.45) { Q = Q === 1 ? 0.7 : 0.45; slowFrames = 0; emaMs = 16; try { sessionStorage.setItem("javy-fxq", String(Q)); } catch (e) {} snow.requant(); floats.setup(); grain.setup(); } }
+    else if (slowFrames > 0) slowFrames--;
+  }
   function loop(now) {
     raf = 0;
+    governor(now);
     sv = lerp(sv, scrollDelta, 0.25); scrollDelta *= 0.4;
     P.speed *= 0.9;
     let busy = Math.abs(sv) > 0.15 || P.speed > 0.3;
@@ -284,7 +296,7 @@
     let el = null;
     function setup() {
       const g = on("grain") ? FX.grain : null;
-      if (!g || g.amount <= 0) { if (el) { el.remove(); el = null; } return; }
+      if (!g || g.amount <= 0 || Q <= 0.45) { if (el) { el.remove(); el = null; } return; }
       if (!el) { el = document.createElement("div"); el.className = "fx-grain"; el.setAttribute("aria-hidden", "true"); document.body.appendChild(el); }
       el.style.opacity = (g.amount / 100 * 0.32).toFixed(3);
       el.classList.toggle("move", !!g.move && !reduce);
@@ -328,7 +340,7 @@
       box = document.createElement("div");
       box.className = "fx-float"; box.setAttribute("aria-hidden", "true");
       document.body.appendChild(box);
-      const n = Math.max(1, Math.round(f.amount * Math.min(1, innerWidth / 1100 + 0.28)));   // na telefonu míň kusů
+      const n = Math.max(1, Math.round(f.amount * Math.min(1, innerWidth / 1100 + 0.28) * Q));   // na telefonu míň kusů
       for (let i = 0; i < n; i++) items.push(make(f.kind === "mix" ? pick(KINDS) : f.kind));
       last = 0; wake();
     }
@@ -388,6 +400,7 @@
     let cv = null, ctx = null, W = 0, H = 0, dpr = 1, flakes = [], surfaces = [], sprite = null, spriteTone = "";
     let last = 0, frame = 0, pvx = 0, pvy = 0, lpx = -9999, lpy = -9999, gust = 0, target = 0, stormUntil = 0, gen = 0;
     const landed = {};
+    let msAvg = 0;
     let plow = null, lastPlowEnd = -1e9, fillAvg = 0;
     const piles = new WeakMap(), floorPile = { p: null };
     const gcache = new Map();
@@ -568,13 +581,13 @@
     /* ---- setup / teardown ---- */
     const coarse = !fine;                                   // telefon / tablet: lehčí kreslení
     function size() {
-      dpr = coarse ? 1 : Math.min(devicePixelRatio || 1, 1.5);
+      dpr = (coarse || Q < 1) ? 1 : Math.min(devicePixelRatio || 1, 1.5);
       const vv = window.visualViewport;
       W = Math.round(vv ? vv.width : innerWidth); H = Math.round(vv ? vv.height : innerHeight);   // viditelná plocha (iOS: bez adresní lišty)
       cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
       cv.style.width = W + "px"; cv.style.height = H + "px";   // ne 100vh: na iPhonu je vyšší než viditelná plocha a sníh by se natáhl
     }
-    const targetN = () => Math.round(FX.snow.amount * 4.2 * clamp((W * H) / (1440 * 900), 0.4, 1.4) * (coarse ? 0.75 : 1));
+    const targetN = () => Math.round(FX.snow.amount * 4.2 * clamp((W * H) / (1440 * 900), 0.4, 1.4) * (coarse ? 0.75 : 1) * Q);
     function setup() {
       teardown();
       if (!snowOn()) return;
@@ -586,6 +599,7 @@
     }
     function teardown() { if (cv) { cv.remove(); cv = null; ctx = null; } flakes = []; surfaces = []; floorPile.p = null; plow = null; }
     const onSize = () => { if (cv) { size(); target = targetN(); } };
+    const requant = onSize;
     window.addEventListener("resize", onSize);
     if (window.visualViewport) window.visualViewport.addEventListener("resize", onSize);
 
@@ -697,9 +711,10 @@
 
     function step(now) {
       if (!cv) return false;
+      const t0 = performance.now();
       const dt = last ? Math.min(0.05, (now - last) / 1000) : 0.016; last = now; frame++;
       const sn = FX.snow, t = now * 0.001, k60 = dt * 60;
-      if (!coarse || frame % 2 === 0) collect(now);          // na telefonu čti DOM jen každý druhý snímek
+      if ((!coarse && Q === 1) || frame % (Q < 0.5 ? 3 : 2) === 0) collect(now);   // na telefonu / slabším zařízení čti DOM jen občas
       const baseWind = sn.wind * 0.9;
       const storm = now < stormUntil ? 1 + Math.min(1, (stormUntil - now) / 1500) * 3 : 0;
       gust = Math.sin(t * 0.37) * Math.sin(t * 0.13 + 1.3) * sn.gust * 2.4 + Math.sin(t * 1.9) * sn.gust * 0.35 + storm * (60 + Math.sin(t * 2.3) * 35);
@@ -777,6 +792,7 @@
       }
       plowStep(dt, now);
       draw();
+      msAvg = msAvg * 0.96 + (performance.now() - t0) * 0.04;
       return true;
     }
 
@@ -820,7 +836,7 @@
     const clearAll = () => { gen++; wake(); };
     const plowNow = () => { if (!plow) startPlow(); wake(); };
     const debugFill = (v) => { if (floorPile.p) floorPile.p.h.fill(v); };
-    return { setup, teardown, step, active, storm, clearAll, plowNow, debugFill, dbg: () => ({ plow: !!plow, fill: +fillAvg.toFixed(2), landed, flakes: flakes.length, target, surfaces: surfaces.length, floor: floorPile.p ? Array.from(floorPile.p.h).reduce((a, b) => a + b, 0) : -1, kinds: surfaces.reduce((m, s) => (m[s.kind] = (m[s.kind] || 0) + 1, m), {}), withSnow: surfaces.filter((s) => s.pile.h.some((v) => v > 0.25)).length }) };
+    return { setup, teardown, step, active, storm, clearAll, plowNow, debugFill, requant: () => requant(), dbg: () => ({ ms: +msAvg.toFixed(2), Q, plow: !!plow, fill: +fillAvg.toFixed(2), landed, flakes: flakes.length, target, surfaces: surfaces.length, floor: floorPile.p ? Array.from(floorPile.p.h).reduce((a, b) => a + b, 0) : -1, kinds: surfaces.reduce((m, s) => (m[s.kind] = (m[s.kind] || 0) + 1, m), {}), withSnow: surfaces.filter((s) => s.pile.h.some((v) => v > 0.25)).length }) };
   })();
 
   /* ============================================================

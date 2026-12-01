@@ -115,6 +115,14 @@ async function loadData() {
 /* ---- přednačtení fotek ----
    preview = obrázek, který se ukáže hned (reveal ve WORK / ve skupině).
    Musí odpovídat indexu v setWorkActive / setGroupActive: min(2, len-1). */
+/* střední velikost fotky (1280 px WebP z build.py) — na pás, pozadí a náhledy; plná velikost jen v lightboxu */
+const medOf = (u) => (u ? u.replace(/^photos\//, "photos/_m/").replace(/\.[a-z0-9]+$/i, ".webp") : u);
+document.addEventListener("error", (e) => {                 // chybí-li střední verze, vezmi plnou (jednou)
+  const t = e.target;
+  if (t && t.tagName === "IMG" && t.src.includes("/photos/_m/") && !t.dataset.fb) {
+    t.dataset.fb = "1"; t.src = t.src.replace("/photos/_m/", "/photos/").replace(/\.webp(\?.*)?$/, ".jpg");
+  }
+}, true);
 function previewURL(imgs) { return imgs && imgs.length ? imgs[Math.min(2, imgs.length - 1)] : null; }
 // náhled: cover zvolený v build.py (manifest), jinak fallback na 3. fotku
 function coverOf(obj) { return (obj && obj.cover) || previewURL(obj && obj.images) || null; }
@@ -125,7 +133,7 @@ function collectPreviewURLs() {
     if (s.isGroup) { const g = coverOf(s); if (g) out.push(g); s.shoots.forEach((sh) => { const u = coverOf(sh); if (u) out.push(u); }); }
     else { const u = coverOf(s); if (u) out.push(u); }
   });
-  return [...new Set(out)];
+  return [...new Set(out)].map(medOf);
 }
 
 function collectAllURLs() {
@@ -167,7 +175,7 @@ const warmed = new Set();
 function warmSet(set, n) {
   if (!set || warmed.has(set)) return; warmed.add(set);
   const urls = (set.isGroup ? (set.shoots || []).flatMap((sh) => sh.images || []) : (set.images || [])).slice(0, n || 8);
-  warmInBackground(urls, 3);
+  warmInBackground(urls.map(medOf), 3);
 }
 
 /* ---- fit-to-width (squished/stretched přes šířku) ---- */
@@ -330,7 +338,7 @@ function renderWorkH() {
     const it = document.createElement("div"); it.className = "wh-item";
     const shots = set.count || imgs.length;
     it.innerHTML =
-      `<div class="wh-frame"><img class="wh-ph" alt="" decoding="async" src="${coverOf(set) || imgs[0] || ""}"></div>` +
+      `<div class="wh-frame"><img class="wh-ph" alt="" decoding="async" src="${medOf(coverOf(set) || imgs[0] || "")}"></div>` +
       `<div class="wh-name"><span class="wh-name-i">${set.title}</span></div>` +
       `<div class="wh-meta"><span>${pad2(i + 1)} / ${pad2(SETS.length)}</span><span>${shots} SHOTS${set.isGroup ? " · GROUP" : ""}</span></div>`;
     it.addEventListener("click", () => openShoot(i));
@@ -464,11 +472,11 @@ function setWorkActive(i) {
   workActive = i;
   const set = SETS[i];
   const cover = coverOf(set) || coverOf(set.shoots && set.shoots[0]) || "";
-  setRevealImage(cover);
+  setRevealImage(medOf(cover));
   // crossfade: novou fotku dej na druhou vrstvu a prolni (žádný tvrdý blik)
   wrIdx = 1 - wrIdx;
   const topL = wrLayers[wrIdx], otherL = wrLayers[1 - wrIdx];
-  topL.style.backgroundImage = `url("${cover}")`;
+  topL.style.backgroundImage = `url("${medOf(cover)}")`;
   topL.classList.add("on"); otherL.classList.remove("on");
   workReveal.classList.add("on");
   revealSnap = true;   // pozici nové vrstvy nastav rovnou (fade ji odhalí až pak)
@@ -1131,7 +1139,7 @@ function coverImg(sh, full) {
   const cv = coverOf(sh) || (sh.images || [])[0] || "";
   // dlaždice v rozbaleném panelu = plné rozlišení (náhled 720 px by na větších dlaždicích byl rozmazaný);
   // malé náhledy v úchytu stačí WebP. lazy = plné fotky se stáhnou až při rozbalení panelu.
-  img.src = cv ? (full ? cv : thumbOf(cv)) : "";
+  img.src = cv ? (full ? medOf(cv) : thumbOf(cv)) : "";
   if (!full) img.addEventListener("error", function onErr() { img.removeEventListener("error", onErr); if (cv) img.src = cv; });
   return img;
 }
@@ -1193,7 +1201,7 @@ function renderShootBar() {
     items.forEach((it, k) => it.el.classList.toggle("on", k === i));
     layer = 1 - layer;
     const sh = items[i].sh, cv = coverOf(sh) || (sh.images || [])[0] || "";
-    bgs[layer].style.backgroundImage = cv ? `url("${cv}")` : "";   // plné rozlišení, ať přes celou plochu není rozmazané
+    bgs[layer].style.backgroundImage = cv ? `url("${medOf(cv)}")` : "";   // plné rozlišení, ať přes celou plochu není rozmazané
     bgs[layer].classList.add("on"); bgs[1 - layer].classList.remove("on");
   }
   const onScroll = () => {
@@ -1306,7 +1314,7 @@ function setGroupActive(i) {
   // crossfade fotky za textem
   gLayer = 1 - gLayer;
   const top = gLayers[gLayer], other = gLayers[1 - gLayer];
-  top.style.backgroundImage = `url("${coverOf(sh) || ""}")`;
+  top.style.backgroundImage = `url("${medOf(coverOf(sh) || "")}")`;
   top.classList.add("on");
   other.classList.remove("on");
   itemEls.forEach((it, k) => it.classList.toggle("active", k === i));
@@ -1394,6 +1402,7 @@ back.addEventListener("click", () => {
 /* ---- build strip ---- */
 function buildStrip(set) {
   currentSet = set;
+  if (window.javyTrack) { const g = currentGroup && currentGroup.shoots && currentGroup.shoots.includes(set) ? currentGroup : null; window.javyTrack(`/shoot/${g ? window.javyTrackName(g.title) + "/" : ""}${window.javyTrackName(set.title)}`, `Shoot: ${g ? g.title + " — " : ""}${set.title}`, true); }
   strip.innerHTML = ""; ITEMS = []; FRAMES = [];
   stripBg.textContent = set.title;   // parallax název za fotkami
   // pevně, ne z step()'s "nejbližší fotka" — v mřížce se totiž step() vůbec nespouští
@@ -1402,7 +1411,7 @@ function buildStrip(set) {
   for (let i = 0; i < set.count; i++) {
     const f = document.createElement("div");
     f.className = "frame"; f.style.minWidth = "26vh";
-    f.innerHTML = `<img decoding="async" ${i < 10 ? "" : 'loading="lazy"'} src="${set.images[i]}" alt="${set.title} ${pad2(i + 1)}" /><span class="num">${pad2(i + 1)}</span><span class="dot"></span>`;
+    f.innerHTML = `<img decoding="async" ${i < 10 ? "" : 'loading="lazy"'} src="${medOf(set.images[i])}" alt="${set.title} ${pad2(i + 1)}" /><span class="num">${pad2(i + 1)}</span><span class="dot"></span>`;
     strip.appendChild(f);
     const item = { type: "frame", set, i, full: set.images[i], el: f, global: i + 1, total: set.count };
     ITEMS.push(item); FRAMES.push(item);
@@ -1420,13 +1429,18 @@ function buildStrip(set) {
    ============================================================ */
 /* malý WebP náhled (generuje build.py do photos/_thumbs/); když chybí, onerror vrátí plnou fotku */
 function thumbOf(url) { return url.replace(/^photos\//, "photos/_thumbs/").replace(/\.[a-z0-9]+$/i, ".webp"); }
+/* v mřížce na velké obrazovce (dlaždice > 700 fyzických px) střední velikost, na telefonu stačí malý náhled */
+function gridSrc(u) {
+  const px = (innerWidth <= 720 ? 0.45 : 0.43) * innerWidth * (window.devicePixelRatio || 1);
+  return px > 700 ? medOf(u) : thumbOf(u);
+}
 function buildGrid(set) {
   const inner = document.createElement("div");
   inner.className = "gtiles";
   FRAMES.forEach((item, fi) => {
     const t = document.createElement("figure");
     t.className = "gtile";
-    t.innerHTML = `<img decoding="async" loading="lazy" src="${thumbOf(item.full)}" alt="${set.title} ${pad2(item.i + 1)}">`;
+    t.innerHTML = `<img decoding="async" loading="lazy" src="${gridSrc(item.full)}" alt="${set.title} ${pad2(item.i + 1)}">`;
     t.firstChild.addEventListener("error", function onErr(e) { e.target.removeEventListener("error", onErr); e.target.src = item.full; });
     t.addEventListener("click", () => openLight(fi, t));
     inner.appendChild(t);
@@ -1637,9 +1651,22 @@ function step(dt) {
     ITEMS.forEach((it) => it.el.classList.remove("focus"));
     const it = ITEMS[nearest];
     it.el.classList.add("focus");
+    clearTimeout(hiTimer); hiTimer = setTimeout(() => upgradeHi(it), 380);   // plné rozlišení jen u fotky, u které se zastavíš
     crumb.textContent = `${crumbOf(it.set)} · SCROLL →`;
     counter.textContent = it.type === "frame" ? `${pad2(it.global)} / ${pad2(it.total)}` : `— ${it.set.type} —`;
   }
+}
+
+/* Fotka uprostřed pásu se po chvíli vymění za PLNÉ rozlišení originálu (boční fotky zůstávají ve střední velikosti).
+   Přepne se až po načtení, takže se nic neblikne. */
+let hiTimer = 0;
+function upgradeHi(it) {
+  if (!it || it.type !== "frame" || it.hi) return;
+  it.hi = true;
+  const el = it.el.querySelector("img"); if (!el || !el.src.includes("/photos/_m/")) return;
+  const im = new Image(); im.decoding = "async";
+  im.onload = () => { if (el.isConnected) el.src = it.full; };
+  im.src = it.full;
 }
 
 /* ============================================================
@@ -1650,7 +1677,8 @@ function step(dt) {
    Svislý tah = pryč, ať dolů, ať nahoru — beze stopy po křížku.
    ============================================================ */
 function openLight(fi, originEl) { lightIndex = fi; paintLight(); light.hidden = false; flipFrom(originEl || currentOriginEl()); }
-function paintLight() { const it = FRAMES[lightIndex]; lightImg.src = it.full; const cr = (it.set.credit || "").toUpperCase(); lightId.textContent = `${it.set.title.toUpperCase()} · ${pad2(it.i + 1)}/${pad2(it.set.count)}${cr ? " · " + cr : ""}`; }
+function paintLight() { const it = FRAMES[lightIndex]; if (window.javyTrack) { const g = currentGroup && currentGroup.shoots && currentGroup.shoots.includes(it.set) ? currentGroup : null; const file = decodeURIComponent(String(it.full).split("/").pop()).replace(/\.[^.]+$/, ""); window.javyTrack(`/photo/${g ? window.javyTrackName(g.title) + "/" : ""}${window.javyTrackName(it.set.title)}/${file}`, `Photo: ${g ? g.title + " — " : ""}${it.set.title} · ${file}`, true); } lightImg.src = it.full; [lightIndex + 1, lightIndex - 1].forEach((k) => { const n = FRAMES[k]; if (n) { const p = new Image(); p.src = n.full; } });   // sousední fotky v plné kvalitě se přichystají předem
+  const cr = (it.set.credit || "").toUpperCase(); lightId.textContent = `${it.set.title.toUpperCase()} · ${pad2(it.i + 1)}/${pad2(it.set.count)}${cr ? " · " + cr : ""}`; }
 function stepLight(d) { lightIndex = (lightIndex + d + FRAMES.length) % FRAMES.length; paintLight(); }
 function currentOriginEl() { const it = FRAMES[lightIndex]; return it ? (browseMode === "grid" ? it.gridEl : it.el) : null; }
 function closeLight() { light.hidden = true; lightImg.style.cssText = ""; light.style.background = ""; light.style.transition = ""; }

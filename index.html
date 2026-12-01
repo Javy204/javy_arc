@@ -38,6 +38,9 @@
   <!--/site:meta-->
   <link rel="stylesheet" href="film.css?v=dc20a9cb" />
   <link rel="stylesheet" href="fx.css?v=51eec766" />
+  <!--site:analytics-->
+  <!-- měření vypnuto -->
+  <!--/site:analytics-->
 </head>
 <body class="film">
   <!-- ============ LOADER: ultra minimal ============ -->
@@ -295,11 +298,28 @@
     </div>
   </section>
 
-  <script src="film.js?v=822ac5a5"></script>
-  <script src="fx.js?v=abb1918e" defer></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js" defer></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/matter-js/0.19.0/matter.min.js" defer></script>
-  <script src="lab/fotomat.js?v=2736585a" defer></script>
+  <script src="film.js?v=28bae7d4"></script>
+  <script src="fx.js?v=6862a09e" defer></script>
+  <script src="track.js?v=703d07a5" defer></script>
+  <!-- FOTOMAT (GSAP + Matter + lab/fotomat.js ≈ 75 kB) se stáhne až když se uživatel přiblíží ke scéně, ne hned při příchodu -->
+  <script type="text/plain" id="lazyFotomat" data-src="lab/fotomat.js?v=2736585a"></script>
+  <script>
+  (function () {
+    var lab = document.querySelector(".s-lab"), j = document.getElementById("journey"), started = false;
+    function add(src) { return new Promise(function (ok, no) { var el = document.createElement("script"); el.src = src; el.onload = ok; el.onerror = no; document.head.appendChild(el); }); }
+    function go() {
+      if (started) return; started = true;
+      Promise.all([add("https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"), add("https://cdnjs.cloudflare.com/ajax/libs/matter-js/0.19.0/matter.min.js")])
+        .then(function () { return add(document.getElementById("lazyFotomat").getAttribute("data-src")); })
+        .catch(function () { started = false; });
+    }
+    if ("IntersectionObserver" in window && lab && j) {
+      new IntersectionObserver(function (e, o) { if (e[0].isIntersecting) { o.disconnect(); go(); } }, { root: j, rootMargin: "120% 0px" }).observe(lab);
+    } else { go(); }
+    // pojistka: když nikdo nescrolluje, dotáhni to za klidu (po 14 s), ať je FOTOMAT hned připravený
+    window.addEventListener("load", function () { setTimeout(function () { ("requestIdleCallback" in window) ? requestIdleCallback(go) : go(); }, 14000); });
+  })();
+  </script>
   <script src="arc.js?v=a418090e"></script>
 </body>
 </html>

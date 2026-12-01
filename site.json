@@ -58,7 +58,7 @@
       "panels": true
     },
     "float": {
-      "kind": "dust",
+      "kind": "none",
       "amount": 22,
       "speed": 13,
       "scroll": 60,

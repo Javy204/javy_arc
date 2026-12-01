@@ -279,6 +279,136 @@ def bake_fx():
 bake_fx()
 
 # ═══════════════════════════════════════════════════════════════
+#  HLAVIČKA PRO INTERNET: titulek, popis, ikona v záložce, náhled při sdílení odkazu
+#  (Open Graph / Twitter / iMessage / WhatsApp), manifest, robots.txt, sitemap.xml.
+#  Všechno se skládá ze site.json, takže změna názvu / popisu v administraci stačí;
+#  obrázky (brand/*.png) generuje brand.py.
+# ═══════════════════════════════════════════════════════════════
+def _sentence(text, site):
+    t = re.sub(r"\s+", " ", str(text or "")).strip().lower()
+    t = re.sub(r"(^|[.!?]\s+)([^\W\d_])", lambda m: m.group(1) + m.group(2).upper(), t, flags=re.U)
+    for w in (site.get("based"), site.get("name")):
+        if w:
+            t = re.sub(re.escape(str(w).lower()), str(w).title() if str(w).islower() or str(w).isupper() else str(w), t)
+    return t
+
+def bake_meta():
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    try:
+        import brand
+        with open("site.json", encoding="utf-8") as f:
+            site = json.load(f)
+    except Exception:
+        return
+    domain = "javyarc.com"
+    try:
+        with open("CNAME", encoding="utf-8") as f:
+            domain = f.read().strip() or domain
+    except Exception:
+        pass
+    base = "https://" + domain
+    name = str(site.get("name", "JAVY")).strip() or "JAVY"
+    tag = str(site.get("tagline", "")).strip()
+    home_title = f"{name} — {tag.title()}" if tag else name
+    home_desc = _sentence(site.get("about", ""), site) or home_title
+    fm_title = f"{name} — FOTOMAT"
+    fm_desc = f"{name} photo booth. Take a black-and-white photo right in the browser — nothing is stored anywhere."
+    made = brand.generate(site, home_title, home_desc)
+    if made:
+        print("ikony a náhledy pro sdílení vygenerovány do brand/")
+    esc = lambda x: html.escape(str(x), quote=True)
+
+    def block(title, desc, path, img, alt, ld=None):
+        url = base + path
+        lines = [
+            f"  <title>{html.escape(title)}</title>",
+            f'  <meta name="description" content="{esc(desc)}" />',
+            f'  <link rel="canonical" href="{esc(url)}" />',
+            '  <meta name="robots" content="index, follow, max-image-preview:large" />',
+            '  <meta name="theme-color" content="#f3f1ea" />',
+            f'  <meta name="application-name" content="{esc(name)}" />',
+            f'  <meta name="apple-mobile-web-app-title" content="{esc(name)}" />',
+            '  <meta name="format-detection" content="telephone=no" />',
+            '  <link rel="icon" href="/brand/favicon.svg" type="image/svg+xml" />',
+            '  <link rel="icon" href="/brand/favicon.ico" sizes="48x48" />',
+            '  <link rel="icon" href="/brand/favicon-32.png" type="image/png" sizes="32x32" />',
+            '  <link rel="apple-touch-icon" href="/brand/apple-touch-icon.png" />',
+            '  <link rel="manifest" href="/manifest.webmanifest" />',
+            '  <meta property="og:type" content="website" />',
+            f'  <meta property="og:site_name" content="{esc(name)}" />',
+            f'  <meta property="og:title" content="{esc(title)}" />',
+            f'  <meta property="og:description" content="{esc(desc)}" />',
+            f'  <meta property="og:url" content="{esc(url)}" />',
+            f'  <meta property="og:image" content="{esc(base + img)}" />',
+            f'  <meta property="og:image:secure_url" content="{esc(base + img)}" />',
+            '  <meta property="og:image:type" content="image/png" />',
+            '  <meta property="og:image:width" content="1200" />',
+            '  <meta property="og:image:height" content="630" />',
+            f'  <meta property="og:image:alt" content="{esc(alt)}" />',
+            '  <meta property="og:locale" content="en_US" />',
+            '  <meta name="twitter:card" content="summary_large_image" />',
+            f'  <meta name="twitter:title" content="{esc(title)}" />',
+            f'  <meta name="twitter:description" content="{esc(desc)}" />',
+            f'  <meta name="twitter:image" content="{esc(base + img)}" />',
+            f'  <meta name="twitter:image:alt" content="{esc(alt)}" />',
+        ]
+        if ld:
+            lines.append('  <script type="application/ld+json">' + json.dumps(ld, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/") + "</script>")
+        return "  <!--site:meta-->\n" + "\n".join(lines) + "\n  <!--/site:meta-->"
+
+    same = [str(c.get("href", "")) for c in site.get("contacts", []) if str(c.get("href", "")).startswith("https://")]
+    mail = next((str(c.get("href", ""))[7:] for c in site.get("contacts", []) if str(c.get("href", "")).startswith("mailto:")), "")
+    person = {"@context": "https://schema.org", "@type": "Person", "name": name, "url": base + "/", "jobTitle": "Photographer",
+              "description": home_desc, "image": base + "/brand/og-home.png"}
+    if site.get("based"):
+        person["homeLocation"] = {"@type": "Place", "name": str(site["based"]).title()}
+    if mail:
+        person["email"] = mail
+    if same:
+        person["sameAs"] = same
+    pages = [
+        ("index.html", block(home_title, home_desc, "/", "/brand/og-home.png", f"{home_title} — black-and-white poster wordmark", person)),
+        ("fotomat/index.html", block(fm_title, fm_desc, "/fotomat/", "/brand/og-fotomat.png", f"{name} FOTOMAT — photo booth in your browser")),
+    ]
+    for fn, blk in pages:
+        if not os.path.exists(fn):
+            continue
+        with open(fn, encoding="utf-8") as f:
+            src = f.read()
+        if "<!--site:meta-->" in src:
+            out = re.sub(r"  <!--site:meta-->.*?<!--/site:meta-->", lambda m: blk, src, count=1, flags=re.S)
+        else:
+            out = re.sub(r"[ \\t]*<title>.*?</title>\n", "", src, count=1, flags=re.S)
+            out = re.sub(r'[ \\t]*<meta name="description"[^>]*>\n', "", out, count=1)
+            out = re.sub(r'(<meta name="viewport"[^>]*>\n)', lambda m: m.group(1) + blk + "\n", out, count=1)
+        if out != src:
+            with open(fn, "w", encoding="utf-8") as f:
+                f.write(out)
+            print("hlavička pro sdílení a vyhledávače zapsána do", fn)
+    # ikony i na ostatních stránkách (arc, studio) — jen odkazy na ikonu, jejich obsah se nemění
+    icons = ('  <!--site:icons-->\n  <link rel="icon" href="/brand/favicon.svg" type="image/svg+xml" />\n'
+             '  <link rel="icon" href="/brand/favicon.ico" sizes="48x48" />\n  <link rel="apple-touch-icon" href="/brand/apple-touch-icon.png" />\n  <!--/site:icons-->')
+    for fn in ("arc/index.html", "studio/index.html"):
+        if not os.path.exists(fn):
+            continue
+        with open(fn, encoding="utf-8") as f:
+            src = f.read()
+        if "<!--site:icons-->" in src:
+            continue
+        out = re.sub(r'(<meta name="viewport"[^>]*>\n)', lambda m: m.group(1) + icons + "\n", src, count=1)
+        if out != src:
+            with open(fn, "w", encoding="utf-8") as f:
+                f.write(out)
+            print("ikony přidány do", fn)
+    with open("robots.txt", "w", encoding="utf-8") as f:
+        f.write(f"User-agent: *\nAllow: /\n\nSitemap: {base}/sitemap.xml\n")
+    with open("sitemap.xml", "w", encoding="utf-8") as f:
+        f.write('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
+                f"  <url><loc>{base}/</loc></url>\n  <url><loc>{base}/fotomat/</loc></url>\n</urlset>\n")
+
+bake_meta()
+
+# ═══════════════════════════════════════════════════════════════
 #  CACHE-BUSTING: ?v=… u skriptů a stylesheetů v HTML = otisk obsahu souboru.
 #  Změní se soubor → změní se otisk → prohlížeč si ho stáhne znovu.
 #  (Nikdo už nemusí ručně zvyšovat čísla verzí.)

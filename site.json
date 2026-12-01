@@ -75,5 +75,10 @@
   },
   "analytics": {
     "goatcounter": "javyarc"
+  },
+  "contactform": {
+    "enabled": false,
+    "sitekey": "",
+    "endpoint": "https://api.javyarc.com/v1/contact"
   }
 }

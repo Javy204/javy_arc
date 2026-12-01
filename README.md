@@ -90,3 +90,7 @@ Další úpravy: GSAP, Matter a kód FOTOMATU se stahují až při přiblížen�
 
 V administraci Pokročilé → Statistiky stačí zadat kód z GoatCounteru (zdarma, bez cookies). Web pak posílá jen anonymní události: otevřený shoot (`/shoot/…`), prohlížená fotka (`/photo/…`), dočtená část webu (`/section/…`), klik na kontakt (`/contact/…`) a první vytištěný proužek ve FOTOMATU. Vlastní návštěvy se nepočítají, když jednou otevřeš web s `?skipgc`. Bez kódu se žádný měřicí skript nenačítá.
 
+## Kontaktní formulář a Schránka
+
+V sekci Contact může být tlačítko **WRITE TO ME**, které otevře okno se zprávou (`contact.js`). Zprávy odcházejí na Project Control (`POST https://api.javyarc.com/v1/contact`) a končí ve **Schránce**, odkud odepisuješ (viz `DEPLOY-INBOX.md` v repu `javy-projects`). Spam hlídá Cloudflare Turnstile (neviditelný) a honeypot. Tlačítko se vloží jen když je v administraci (Pokročilé → Kontaktní formulář) zadaný veřejný **Site key** z Turnstile a přepínač zapnutý; bez toho web nic nezobrazí. Secret key Turnstile patří jen do Workeru, nikdy do tohoto repozitáře.
+

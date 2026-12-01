@@ -193,6 +193,7 @@ def save_site(d):
     fm = d.get("fotomat", {})
     out["fx"] = fxconf.sanitize(load_site().get("fx"))          # záložka Texty vzhled nepřepisuje
     out["analytics"] = load_site().get("analytics", {})          # ani nastavení měření
+    out["contactform"] = load_site().get("contactform", {})      # ani kontaktní formulář
     out["fotomat"] = {k: v for k, v in (fm.items() if isinstance(fm, dict) else [])
                       if re.fullmatch(r"[A-Za-z]+", str(k)) and k != "sat"
                       and isinstance(v, (int, float)) and not isinstance(v, bool)}
@@ -208,6 +209,22 @@ def act_analytics(code):
         raise ValueError("Kód smí obsahovat jen malá písmena, číslice a pomlčky (např. javyarc).")
     site = load_site()
     site["analytics"] = {"goatcounter": code}
+    with open(SITE_FILE, "w", encoding="utf-8") as f:
+        json.dump(site, f, ensure_ascii=False, indent=2)
+        f.write("\n")
+
+TS_KEY = re.compile(r"^[0-9A-Za-z_-]{10,80}$")
+
+def act_contactform(enabled, sitekey):
+    sitekey = (sitekey or "").strip()
+    if sitekey and not TS_KEY.match(sitekey):
+        raise ValueError("Klíč Turnstile vypadá špatně (jen písmena, číslice, _ a -; 10–80 znaků).")
+    if enabled and not sitekey:
+        raise ValueError("Pro zapnutí formuláře je potřeba klíč Turnstile (Site key).")
+    site = load_site()
+    old = site.get("contactform") or {}
+    site["contactform"] = {"enabled": bool(enabled), "sitekey": sitekey,
+                           "endpoint": old.get("endpoint") or "https://api.javyarc.com/v1/contact"}
     with open(SITE_FILE, "w", encoding="utf-8") as f:
         json.dump(site, f, ensure_ascii=False, indent=2)
         f.write("\n")
@@ -625,6 +642,14 @@ PAGE = r"""<!doctype html><html lang="cs"><head><meta charset="utf-8">
     <div class="row2" style="margin-top:12px"><button class="primary" id="fmSave">Uložit vzhled</button><button id="fmReset">Vrátit na výchozí</button></div>
   </div>
   <div class="card">
+    <h2>Kontaktní formulář <span class="pill" id="cfPill">…</span></h2>
+    <p class="note">Tlačítko <b>WRITE TO ME</b> v sekci Contact, které otevře okno se zprávou. Zprávy chodí do <b>Schránky v Project Control</b> (a přijde upozornění do Gmailu). Spam hlídá Cloudflare Turnstile (neviditelný, zdarma).<br>
+    <b>Zapni až poté,</b> co je Schránka nasazená a máš Turnstile: v Cloudflare → Turnstile → <i>Add widget</i> (hostnames <code>javyarc.com</code> a <code>www.javyarc.com</code>) a sem vlož <b>Site key</b> (je veřejný; Secret key sem NIKDY nevkládej, ten patří do Workeru).</p>
+    <div class="field"><label>Turnstile Site key</label><input class="txt" id="cfKey" placeholder="např. 0x4AAAAAAA…" autocomplete="off" spellcheck="false"></div>
+    <div class="field"><label>Zobrazit na webu</label><button class="lk-sw" id="cfOn" type="button" role="switch" aria-checked="false" style="justify-self:start"></button></div>
+    <div class="row2"><button class="primary" id="cfSave">Uložit</button></div>
+  </div>
+  <div class="card">
     <h2>Statistiky návštěvnosti <span class="pill" id="anPill">…</span></h2>
     <p class="note">Anonymní měření bez cookies a bez osobních údajů (GoatCounter, zdarma pro osobní weby). Uvidíš, kolik lidí chodí, odkud, které <b>shooty</b> otevírají, které <b>fotky</b> si prohlíží, jak daleko web dočtou a kdo klikne na kontakt.<br>
     <b>Postup:</b> 1) na <code>goatcounter.com</code> se zaregistruj a vyber si kód (třeba <code>javyarc</code>). 2) Kód zadej sem a ulož. 3) Publikovat. Přehled je pak na <code>https://TVŮJKÓD.goatcounter.com</code>.<br>
@@ -852,14 +877,25 @@ async function loadAn(){
   const p=$('#anPill'); p.textContent=c?'zapnuto':'vypnuto'; p.classList.toggle('on',!!c);
   const l=$('#anLink'); if(c){l.href='https://'+c+'.goatcounter.com'; l.style.display='';} else l.style.display='none';
 }
+async function loadCf(){
+  const d=await api('/api/contactform'); if(!d)return; $('#cfKey').value=d.sitekey||''; const on=!!d.enabled;
+  $('#cfOn').classList.toggle('on',on); $('#cfOn').setAttribute('aria-checked',String(on));
+  const p=$('#cfPill'); p.textContent=on?'zapnuto':'vypnuto'; p.classList.toggle('on',on);
+}
 async function loadAdv(){
-  loadAn();
+  loadAn(); loadCf();
   const d=await api('/api/arc'); if(d&&d.url){$('#arcUrl').value=d.url;}
   const p=$('#arcPill'); p.textContent=d&&d.enabled?'zapnuto':'vypnuto'; p.classList.toggle('on',!!(d&&d.enabled));
   const s=await api('/api/site'); const fm=(s&&s.site&&s.site.fotomat)||{}; const n=Object.keys(fm).length;
   $('#fmJson').value=n?JSON.stringify(fm,null,2):'';
   const fp=$('#fmPill'); fp.textContent=n?('vlastní · '+n+' hodnot'):'výchozí'; fp.classList.toggle('on',n>0);
 }
+$('#cfOn').onclick=()=>{const on=!$('#cfOn').classList.contains('on'); $('#cfOn').classList.toggle('on',on); $('#cfOn').setAttribute('aria-checked',String(on));};
+$('#cfSave').onclick=async()=>{
+  const k=$('#cfKey').value.trim(), on=$('#cfOn').classList.contains('on');
+  if(on&&!k)return toast('Pro zapnutí je potřeba Site key z Turnstile.','bad');
+  const d=await post('/api/contactform',{enabled:on,sitekey:k}); if(d.ok)toast(on?'Formulář zapnut — publikuj, ať se projeví.':'Formulář uložen (vypnutý).','ok'); loadCf();
+};
 $('#anSave').onclick=async()=>{
   const c=$('#anCode').value.trim().toLowerCase();
   if(c&&!/^[a-z0-9][a-z0-9-]{0,38}[a-z0-9]$/.test(c))return toast('Kód smí mít jen malá písmena, číslice a pomlčky.','bad');
@@ -1093,6 +1129,10 @@ class Handler(SimpleHTTPRequestHandler):
         if path == "/api/fx":
             self._json(fx_state())
             return
+        if path == "/api/contactform":
+            cf = load_site().get("contactform") or {}
+            self._json({"enabled": bool(cf.get("enabled")), "sitekey": str(cf.get("sitekey", ""))})
+            return
         if path == "/api/analytics":
             self._json({"code": str((load_site().get("analytics") or {}).get("goatcounter", ""))})
             return
@@ -1139,6 +1179,11 @@ class Handler(SimpleHTTPRequestHandler):
             if path == "/api/arc":
                 act_arc(data.get("cfg"), data.get("url"))
                 self._json({"ok": True, "log": "ARC nastaveno."})
+                return
+            if path == "/api/contactform":
+                act_contactform(data.get("enabled"), data.get("sitekey"))
+                ok, log = rebuild()
+                self._json({"ok": ok, "log": "Formulář uložen." if ok else log})
                 return
             if path == "/api/analytics":
                 act_analytics(data.get("code", ""))

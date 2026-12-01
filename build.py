@@ -479,6 +479,37 @@ def bake_404():
 bake_404()
 
 # ═══════════════════════════════════════════════════════════════
+#  KONTAKTNÍ FORMULÁŘ (okno „WRITE TO ME"): tlačítko v Contact se vloží jen když je
+#  v administraci zapnutý a vyplněný klíč Turnstile (site.json → "contactform").
+#  Zprávy jdou na Project Control (POST /v1/contact) a končí ve Schránce.
+# ═══════════════════════════════════════════════════════════════
+def bake_form():
+    try:
+        with open("site.json", encoding="utf-8") as f:
+            site = json.load(f)
+        with open("index.html", encoding="utf-8") as f:
+            src = f.read()
+    except Exception:
+        return
+    cf = site.get("contactform") or {}
+    key = str(cf.get("sitekey", "")).strip()
+    ep = str(cf.get("endpoint", "")).strip() or "https://api.javyarc.com/v1/contact"
+    ok = bool(cf.get("enabled")) and re.fullmatch(r"[0-9A-Za-z_-]{10,80}", key or "") and re.fullmatch(r"https://[A-Za-z0-9.-]+(/[A-Za-z0-9._~/-]*)?", ep)
+    if ok:
+        row = (f'          <li class="cf-row-li"><span>MESSAGE</span><a href="#" role="button" data-cf-endpoint="{html.escape(ep)}" '
+               f'data-cf-key="{html.escape(key)}">WRITE TO ME ↗</a></li>\n')
+    else:
+        row = ""
+    blk = "          <!--site:form-->\n" + row + "          <!--/site:form-->"
+    out = re.sub(r"          <!--site:form-->.*?<!--/site:form-->", lambda m: blk, src, count=1, flags=re.S)
+    if out != src:
+        with open("index.html", "w", encoding="utf-8") as f:
+            f.write(out)
+        print("kontaktní formulář:", "zapnut" if ok else "vypnut")
+
+bake_form()
+
+# ═══════════════════════════════════════════════════════════════
 #  CACHE-BUSTING: ?v=… u skriptů a stylesheetů v HTML = otisk obsahu souboru.
 #  Změní se soubor → změní se otisk → prohlížeč si ho stáhne znovu.
 #  (Nikdo už nemusí ručně zvyšovat čísla verzí.)

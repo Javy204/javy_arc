@@ -428,7 +428,7 @@ def bake_analytics():
         code = ""
     if code:
         tag = (f'<script data-goatcounter="https://{code}.goatcounter.com/count" '
-               f'data-goatcounter-settings=\'{{"allow_local":false}}\' async src="//gc.zgo.at/count.js"></script>')
+               f'data-goatcounter-settings=\'{{"allow_local":false}}\' async src="https://gc.zgo.at/count.js"></script>')
     else:
         tag = "<!-- měření vypnuto -->"
     blk = f"  <!--site:analytics-->\n  {tag}\n  <!--/site:analytics-->"

@@ -90,5 +90,8 @@
       "plow": true,
       "plowAt": 70
     }
+  },
+  "analytics": {
+    "goatcounter": "javyarc"
   }
 }

@@ -35,7 +35,7 @@
     "text": {
       "on": true,
       "mode": "repel",
-      "strength": 5,
+      "strength": 7,
       "radius": 11,
       "tail": 100,
       "scroll": 11,

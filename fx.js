@@ -152,8 +152,11 @@
       const R = (c.radius / 100) * innerWidth;
       const strength = c.strength / 100;
       const scrollK = c.scroll / 100;
-      const k = 0.07 + (1 - c.tail / 100) * 0.16;          // tuhost pružiny
-      const damp = 0.62 + (c.tail / 100) * 0.3;            // tlumení (víc = doznívá déle)
+      // pružina těsně nad kritickým tlumením (dvojitý reálný pól): doznívání (tail) určuje jen jak POMALU se písmena
+      // vracejí (d = zbývající rychlost za snímek), nikdy nezakmitává. Dřív při vysokém tail písmena „zvonila“
+      // a velký nadpis se chvěl. Kritické k = (1 − √d)² / d.
+      const damp = 0.5 + 0.3 * (c.tail / 100);
+      const sq = Math.sqrt(damp), k = 0.9 * (1 - sq) * (1 - sq) / damp;
       const env = clamp(P.speed / 14, 0, 1);               // vlna žije, jen když se hýbeš
       const t = now * 0.001;
       let moving = false;

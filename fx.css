@@ -8,6 +8,7 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 
 /* ---- písmena nadpisů: jen posun přes top/left, takže se kerning nemění ---- */
 .fxc { position: relative; }
+html.fx-measure .fxc { left: 0 !important; top: 0 !important; }
 .fxc.fxo { color: transparent; -webkit-text-stroke: .018em var(--fxi, currentColor); }
 html.fx-text .line { overflow: visible; }          /* vlna smí vyjet nad/pod řádek */
 

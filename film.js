@@ -175,12 +175,15 @@ function warmSet(set, n) {
 
 /* ---- fit-to-width (squished/stretched přes šířku) ---- */
 function fitText() {
+  const root = document.documentElement;
+  root.classList.add("fx-measure");   // efekt vlny dočasně srovná písmena, ať se šířka nadpisu nezkreslí vychýlenými znaky
   document.querySelectorAll(".fit, .wi, .wh-name-i, .wf-name-i, .ix-name-i").forEach((el) => {
     const parent = el.parentElement;
     const pw = parent.clientWidth;
     const tw = el.scrollWidth;     // layout šířka (transform ji neovlivní)
     if (tw > 0 && pw > 0) el.style.transform = `scaleX(${(pw / tw).toFixed(4)})`;
   });
+  root.classList.remove("fx-measure");
 }
 
 /* ---- WORK: scrollovatelný index + sticky reveal ---- */

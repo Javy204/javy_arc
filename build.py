@@ -408,7 +408,8 @@ def bake_meta():
         f.write(f"User-agent: *\nAllow: /\n\nSitemap: {base}/sitemap.xml\n")
     with open("sitemap.xml", "w", encoding="utf-8") as f:
         f.write('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
-                f"  <url><loc>{base}/</loc></url>\n  <url><loc>{base}/fotomat/</loc></url>\n</urlset>\n")
+                f"  <url><loc>{base}/</loc></url>\n  <url><loc>{base}/fotomat/</loc></url>\n"
+                f"  <url><loc>{base}/assistant/</loc></url>\n  <url><loc>{base}/assistant/privacy/</loc></url>\n</urlset>\n")
 
 bake_meta()
 

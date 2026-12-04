@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>JAVY Assistant — privacy policy · JAVY</title>
+  <meta name="description" content="Privacy policy of JAVY Assistant: what Google data the app accesses, how it is used, stored and shared, and how to revoke access or request deletion." />
+  <link rel="canonical" href="https://javyarc.com/assistant/privacy/" />
+  <meta name="robots" content="index, follow" />
+  <meta name="theme-color" content="#f3f1ea" />
+  <meta name="application-name" content="JAVY" />
+  <link rel="icon" href="/brand/favicon.svg" type="image/svg+xml" />
+  <link rel="icon" href="/brand/favicon.ico" sizes="48x48" />
+  <link rel="icon" href="/brand/favicon-32.png" type="image/png" sizes="32x32" />
+  <link rel="apple-touch-icon" href="/brand/apple-touch-icon.png" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="JAVY" />
+  <meta property="og:title" content="JAVY Assistant — privacy policy · JAVY" />
+  <meta property="og:description" content="Privacy policy of JAVY Assistant: what Google data the app accesses, how it is used, stored and shared, and how to revoke access or request deletion." />
+  <meta property="og:url" content="https://javyarc.com/assistant/privacy/" />
+  <meta property="og:image" content="https://javyarc.com/brand/og-home.png" />
+  <link rel="stylesheet" href="/assistant/style.css" />
+</head>
+<body>
+  <div class="bar"><a href="/">JAVY</a><span>JAVY ASSISTANT</span></div>
+  <main>
+    <h1>Privacy<br>policy</h1>
+    <p class="lede">JAVY Assistant — last updated 5 December 2026.</p>
+
+    <h2>Who is responsible</h2>
+    <p>JAVY Assistant is a private, single-user application operated by the owner of javyarc.com (Prague, Czech Republic). The operator is also its only user. Contact: <a href="mailto:studio@javyarc.com">studio@javyarc.com</a>. This policy covers the app at <b>projects.javyarc.com</b> and the information pages at <a href="/assistant/">javyarc.com/assistant</a>.</p>
+
+    <div class="note">
+      <p><b>Status.</b> The Google connection is still in development. This policy describes how it is built to work. Until it is switched on, the app accesses no Google data. Anything not yet implemented is marked <span class="tag plan">Planned</span>.</p>
+    </div>
+
+    <h2>Google data the app accesses</h2>
+    <p>The app asks for the following Google permissions. The permission is broader than what the app actually does, so both are shown.</p>
+    <table class="tbl">
+      <thead><tr><th>Permission (scope)</th><th>What Google allows with it</th><th>What JAVY Assistant does</th></tr></thead>
+      <tbody>
+        <tr><td data-h="Permission"><code>gmail.readonly</code></td><td data-h="Google allows">Read all mail, including message bodies and attachments. No changes.</td><td data-h="JAVY does">Lists incoming messages (sender, subject, date) so you can see what has arrived. Reads the content of a specific message only when you ask the assistant to work with that message.</td></tr>
+        <tr><td data-h="Permission"><code>gmail.send</code></td><td data-h="Google allows">Send mail as you. No reading.</td><td data-h="JAVY does">Sends a message only after you confirm that exact message. Never sends on its own.</td></tr>
+        <tr><td data-h="Permission"><code>drive</code></td><td data-h="Google allows">See, create, edit, move and delete all files in Drive.</td><td data-h="JAVY does">Finds and opens files you ask about, creates and edits files on request, moves files or moves them to the trash after you confirm. Does not delete permanently.</td></tr>
+        <tr><td data-h="Permission"><code>calendar.events</code></td><td data-h="Google allows">Read and change events in your calendars.</td><td data-h="JAVY does">Reads events to find free time and adds events you ask for.</td></tr>
+      </tbody>
+    </table>
+
+    <h2>How the data is used</h2>
+    <ul>
+      <li>Only to provide the features you see in the app and have asked for: answering a question about mail, files or calendar, preparing a message, planning a work block.</li>
+      <li>Not for advertising, not sold, not used to build profiles, and not read by people other than the operator reading his own data.</li>
+      <li>Not used to develop or train AI models.</li>
+    </ul>
+    <p>JAVY Assistant’s use and transfer to any other app of information received from Google APIs will adhere to the <a href="https://developers.google.com/terms/api-services-user-data-policy">Google API Services User Data Policy</a>, including the Limited Use requirements.</p>
+
+    <h2>Confirmation of actions</h2>
+    <p><span class="tag plan">Planned</span>Sending an e-mail, and moving a file or moving it to the trash, each need your explicit confirmation of the specific action. The confirmation is to be enforced by the app’s server: the AI model can only prepare a proposal, and the server carries it out only after your confirmation is received. Text found in mail or files is treated as data, never as an instruction to the assistant.</p>
+
+    <h2>Where the data is stored and for how long</h2>
+    <ul>
+      <li><b>Sign-in token.</b> <span class="tag plan">Planned</span> After you approve access, Google issues a token that lets the app act on your behalf. It is stored encrypted in the app’s database on Cloudflare and kept until you disconnect the account or revoke access; then it is deleted.</li>
+      <li><b>Mail, files and events.</b> They stay in your Google account. The app reads them when needed to answer a request and does not keep a copy in its own database.</li>
+      <li><b>Chat history.</b> The app stores the conversation (your messages and the assistant’s replies). If a reply quotes or summarizes something from Google, that text becomes part of the chat history in the same database. It is kept until you delete it.</li>
+      <li>Hosting is on Cloudflare, over HTTPS. The private app is protected by Cloudflare Access, and secrets are kept as Cloudflare secrets, not in the code.</li>
+    </ul>
+
+    <h2>Who receives the data</h2>
+    <ul>
+      <li><b>Cloudflare</b> hosts the application and its database (a processor, only to run the app).</li>
+      <li><b>AI language-model provider (OpenAI, via its API).</b> To answer a free-text request, the assistant sends the model your message, recent chat and, where needed for that request, the relevant excerpt of Google data (for example, the subject of a message you asked about). Only what the request needs is sent. The provider acts as a processor for generating the reply. JAVY does not allow Google data to be used to train models.</li>
+      <li>No other third parties. The data is not sold or shared for advertising, and is disclosed only where the law requires it.</li>
+    </ul>
+
+    <h2>Revoking access and deleting data</h2>
+    <ul>
+      <li><b>Revoke access at any time</b> in your Google Account at <a href="https://myaccount.google.com/permissions">myaccount.google.com/permissions</a> by removing JAVY Assistant. The app then loses access immediately and its stored token stops working.</li>
+      <li><b>Request deletion</b> of stored token, chat history and any other data held by the app by writing to <a href="mailto:studio@javyarc.com">studio@javyarc.com</a>. Deletion is carried out without undue delay.</li>
+      <li>Mail, files and events remain in your Google account. They are deleted or kept in Google, not in this app.</li>
+    </ul>
+
+    <h2>Changes to this policy</h2>
+    <p>If the app starts using a kind of Google data it does not use now, this policy will be updated first and access re-confirmed with you before that use begins.</p>
+
+    <h2>Contact</h2>
+    <p><a href="mailto:studio@javyarc.com">studio@javyarc.com</a> · <a href="/assistant/">Back to JAVY Assistant</a></p>
+  </main>
+  <footer>
+    <span>JAVY © 2026</span>
+    <span><a href="/assistant/">Assistant</a> · <a href="/assistant/privacy/">Privacy policy</a> · <a href="mailto:studio@javyarc.com">studio@javyarc.com</a></span>
+  </footer>
+</body>
+</html>

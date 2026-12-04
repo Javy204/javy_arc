@@ -1,0 +1,57 @@
+/* JAVY ASSISTANT — veřejné informační stránky (domovská stránka + zásady).
+   Stejný slovník jako hlavní web: papírová bílá, černá, Arial, verzálky.
+   Samostatný soubor: film.css zamyká scroll (overflow:hidden) kvůli plakátu. */
+:root { --bg:#f3f1ea; --ink:#0c0b09; --dim:#6b665b; --line:#0c0b09; --sans:Arial,"Helvetica Neue",Helvetica,sans-serif; }
+* { box-sizing:border-box; }
+html { background:var(--bg); -webkit-text-size-adjust:100%; }
+body {
+  margin:0; color:var(--ink); background:var(--bg); font-family:var(--sans);
+  font-size:16px; line-height:1.55; -webkit-font-smoothing:antialiased;
+}
+a { color:inherit; text-decoration:underline; text-underline-offset:3px; text-decoration-thickness:2px; }
+a:hover { background:var(--ink); color:var(--bg); text-decoration:none; }
+a:focus-visible { outline:3px solid var(--ink); outline-offset:3px; }
+.bar {
+  display:flex; justify-content:space-between; gap:16px; flex-wrap:wrap;
+  padding:14px clamp(16px,4vw,40px); border-bottom:2px solid var(--line);
+  font-size:11px; font-weight:900; letter-spacing:.14em; text-transform:uppercase;
+}
+.bar a { text-decoration:none; }
+.bar a:hover { text-decoration:underline; background:none; color:inherit; }
+main { max-width:780px; margin:0 auto; padding:clamp(28px,6vw,72px) clamp(16px,4vw,40px) 80px; }
+h1 {
+  margin:0 0 .35em; font-size:clamp(40px,10vw,84px); line-height:.92; font-weight:900;
+  letter-spacing:-.02em; text-transform:uppercase;
+}
+h2 {
+  margin:2.4em 0 .6em; padding-top:.8em; border-top:2px solid var(--line);
+  font-size:13px; font-weight:900; letter-spacing:.14em; text-transform:uppercase;
+}
+.lede { font-size:clamp(18px,2.6vw,22px); line-height:1.4; font-weight:700; max-width:34em; }
+p, li { max-width:42em; }
+ul { padding-left:1.2em; }
+li { margin:.35em 0; }
+.tag {
+  display:inline-block; margin-right:.5ch; padding:1px 7px; border:2px solid var(--line);
+  font-size:11px; font-weight:900; letter-spacing:.1em; text-transform:uppercase; vertical-align:2px;
+}
+.tag.plan { background:var(--ink); color:var(--bg); }
+.note { border:2px solid var(--line); padding:14px 16px; margin:1.6em 0; max-width:42em; }
+.note p { margin:.3em 0; }
+.tbl { width:100%; border-collapse:collapse; margin:1em 0; font-size:14px; }
+.tbl th, .tbl td { border:2px solid var(--line); padding:9px 11px; text-align:left; vertical-align:top; }
+.tbl th { font-size:11px; letter-spacing:.1em; text-transform:uppercase; }
+.tbl code { font-size:12.5px; word-break:break-all; }
+@media (max-width:640px) {
+  .tbl, .tbl tbody, .tbl tr, .tbl td { display:block; width:100%; }
+  .tbl thead { display:none; }
+  .tbl tr { border:2px solid var(--line); margin:0 0 12px; }
+  .tbl td { border:0; border-bottom:1px solid var(--line); }
+  .tbl td:last-child { border-bottom:0; }
+  .tbl td::before { content:attr(data-h); display:block; font-size:10px; font-weight:900; letter-spacing:.1em; text-transform:uppercase; color:var(--dim); }
+}
+footer {
+  max-width:780px; margin:0 auto; padding:24px clamp(16px,4vw,40px) 48px;
+  border-top:2px solid var(--line); font-size:11px; font-weight:900; letter-spacing:.12em; text-transform:uppercase;
+  display:flex; gap:18px; flex-wrap:wrap; justify-content:space-between;
+}
